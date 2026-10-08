@@ -10,6 +10,9 @@
 /src/config.d
 /src/config.o
 /src/config.json
+/src/execute.d
+/src/execute.o
+/src/execute.json
 /src/context.d
 /src/context.o
 /src/context.json
@@ -22,6 +25,9 @@
 /src/sysroot.d
 /src/sysroot.o
 /src/sysroot.json
+/src/tools.d
+/src/tools.o
+/src/tools.json
 /src/utils.d
 /src/utils.o
 /src/utils.json

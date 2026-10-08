@@ -28,9 +28,11 @@ CFLAGS = -std=c11 -Weverything -g -I ./src \
 
 MODULES = src/config \
           src/context \
+          src/execute \
           src/expand \
           src/options \
           src/sysroot \
+          src/tools \
           src/utils
 
 TEST_MODULES = test/config_test \
