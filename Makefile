@@ -14,6 +14,9 @@ TARGETS = $(EXECUTABLES) check-win-api compile_commands.json
 
 CC = clang
 
+# Required on Termux/Android to pick up post-API24 posix_spawnp
+LDFLAGS = -L/system/lib64
+
 CFLAGS = -std=c11 -Weverything -g -I ./src \
          -Wno-c++-keyword \
          -Wno-cast-align \
