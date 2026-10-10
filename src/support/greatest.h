@@ -886,7 +886,9 @@ static int greatest_suite_pre(const char *suite_name) {                 \
     }                                                                   \
     p->count_run++;                                                     \
     update_counts_and_reset_suite();                                    \
-    GREATEST_FPRINTF(GREATEST_STDOUT, "----------------------------------------------------------------------\n* Suite %s:\n", suite_name);   \
+    GREATEST_FPRINTF(GREATEST_STDOUT,                                   \
+            "----------------------------------------------------------------------" \
+                                      "\n* Suite %s:\n", suite_name);   \
     GREATEST_SET_TIME(greatest_info.suite.pre_suite);                   \
     return 1;                                                           \
 }                                                                       \
@@ -1160,7 +1162,8 @@ void GREATEST_PRINT_REPORT(void) {                                      \
         update_counts_and_reset_suite();                                \
         GREATEST_SET_TIME(greatest_info.end);                           \
         GREATEST_FPRINTF(GREATEST_STDOUT,                               \
-            "----------------------------------------------------------------------\nTotal: %u test%s",                                       \
+            "----------------------------------------------------------------------" \
+            "\nTotal: %u test%s",                                       \
             greatest_info.tests_run,                                    \
             greatest_info.tests_run == 1 ? "" : "s");                   \
         GREATEST_CLOCK_DIFF(greatest_info.begin,                        \
