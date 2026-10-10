@@ -43,6 +43,7 @@ TEST_MODULES = test/config_test \
                test/expand_test \
                test/options_test \
                test/sysroot_test \
+               test/tools_test \
                test/utils_test
 
 SUPPORT_FILES = src/support/cc.h \
