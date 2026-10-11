@@ -18,6 +18,7 @@ CC = clang
 LDFLAGS = -L/system/lib64
 
 CFLAGS = -std=c11 -Weverything -g -I ./src \
+         -DGREATEST_STDOUT=stderr \
          -Wno-c++-keyword \
          -Wno-cast-align \
          -Wno-cast-qual \
