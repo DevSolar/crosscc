@@ -13,6 +13,9 @@
 /src/context.d
 /src/context.o
 /src/context.json
+/src/command.d
+/src/command.o
+/src/command.json
 /src/expand.d
 /src/expand.o
 /src/expand.json
@@ -37,6 +40,9 @@
 /test/context_test.d
 /test/context_test.o
 /test/context_test.json
+/test/command_test.d
+/test/command_test.o
+/test/command_test.json
 /test/expand_test.d
 /test/expand_test.o
 /test/expand_test.json
