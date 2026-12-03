@@ -3,7 +3,6 @@
 #include "support/greatest.h"
 #include "context.h"
 #include "options.h"
-#include "utils.h"
 
 #include <sys/wait.h>
 #include <unistd.h>
@@ -33,6 +32,7 @@ TEST test_parse_options( void )
     p2 = get( &g_ctx.passthrough, 2 );
 
     ASSERT_STR_EQ( "crosscc", first( &g_ctx.command ) );
+    ASSERT_EQ( 0, size( &g_ctx.mode ) );
     ASSERT_EQ( 2L, g_ctx.verbose );
     ASSERT_EQ( true, g_ctx.dryrun );
     ASSERT_STR_EQ( "release", first( &g_ctx.build ) );
@@ -46,59 +46,6 @@ TEST test_parse_options( void )
     ASSERT_STR_EQ( "main", first( p2 ) );
 
     ctx_cleanup();
-    PASS();
-}
-
-TEST test_exe_name( void )
-{
-    char * argv_posix[] = { "/usr/local/bin/crcc" };
-    char * argv_win[] = { "C:\\Program Files\\crosscc\\crcc.EXE" };
-    char * argv_mixed[] = { "C:\\tools/bin\\mycc.eXe" };
-    char * argv_dotexe[] = { "/bin/.exe" };
-    char * argv_trailing[] = { "/usr/bin/" };
-    char * argv_empty[] = { "" };
-    char * argv_null[] = { NULL };
-
-    ctx_init();
-    parse_options( 1, argv_posix );
-    ASSERT_STR_EQ( "crcc", first( &g_ctx.command ) );
-    ctx_cleanup();
-
-    ctx_init();
-    parse_options( 1, argv_win );
-    ASSERT_STR_EQ( "crcc", first( &g_ctx.command ) );
-    ctx_cleanup();
-
-    ctx_init();
-    parse_options( 1, argv_mixed );
-    ASSERT_STR_EQ( "mycc", first( &g_ctx.command ) );
-    ctx_cleanup();
-
-    ctx_init();
-    parse_options( 1, argv_dotexe );
-    ASSERT_STR_EQ( ".exe", first( &g_ctx.command ) );
-    ctx_cleanup();
-
-    ctx_init();
-    parse_options( 1, argv_trailing );
-    ASSERT_EQ( 0, size( &g_ctx.command ) );
-    ctx_cleanup();
-
-    ctx_init();
-    parse_options( 1, argv_empty );
-    ASSERT_EQ( 0, size( &g_ctx.command ) );
-    ctx_cleanup();
-
-    ctx_init();
-    parse_options( 1, argv_null );
-    ASSERT_EQ( 0, size( &g_ctx.command ) );
-    ctx_cleanup();
-
-    ctx_init();
-    parse_options( 0, NULL );
-    ASSERT_EQ( 0, size( &g_ctx.command ) );
-    ctx_cleanup();
-
     PASS();
 }
 
@@ -127,15 +74,68 @@ static int run_expect_exit( int argc, char * argv[] )
     return -1;
 }
 
+TEST test_exe_name( void )
+{
+    char * argv_posix[] = { "/usr/local/bin/crcc" };
+    char * argv_win[] = { "C:\\Program Files\\crosscc\\crcc.EXE" };
+    char * argv_mixed[] = { "C:\\tools/bin\\crcc.eXe" };
+    char * argv_dotexe[] = { "/bin/.exe" };
+    char * argv_trailing[] = { "/usr/bin/" };
+    char * argv_empty[] = { "" };
+    char * argv_null[] = { NULL };
+
+    ctx_init();
+    parse_options( 1, argv_posix );
+    ASSERT_STR_EQ( "crcc", first( &g_ctx.command ) );
+    ASSERT_STR_EQ( "cc", first( &g_ctx.mode ) );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 1, argv_win );
+    ASSERT_STR_EQ( "crcc", first( &g_ctx.command ) );
+    ASSERT_STR_EQ( "cc", first( &g_ctx.mode ) );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 1, argv_mixed );
+    ASSERT_STR_EQ( "crcc", first( &g_ctx.command ) );
+    ASSERT_STR_EQ( "cc", first( &g_ctx.mode ) );
+    ctx_cleanup();
+
+    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 1, argv_dotexe ) );
+
+    ctx_init();
+    parse_options( 1, argv_trailing );
+    ASSERT_EQ( 0, size( &g_ctx.command ) );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 1, argv_empty );
+    ASSERT_EQ( 0, size( &g_ctx.command ) );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 1, argv_null );
+    ASSERT_EQ( 0, size( &g_ctx.command ) );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 0, NULL );
+    ASSERT_EQ( 0, size( &g_ctx.command ) );
+    ctx_cleanup();
+
+    PASS();
+}
+
 TEST test_target_mode_same( void )
 {
     char * argv_long[] = {
-        "x86_64-linux-gnu-gcc",
+        "x86_64-linux-gnu-crgcc",
         "-Wx,target=x86_64-linux-gnu",
         "-Wx,mode=gcc"
     };
     char * argv_short[] = {
-        "aarch64-linux-gnu-clang",
+        "aarch64-linux-gnu-crclang",
         "-Wx,t=aarch64-linux-gnu",
         "-Wx,m=clang"
     };
@@ -158,11 +158,11 @@ TEST test_target_mode_same( void )
 TEST test_target_mode_conflict( void )
 {
     char * argv_diff_target[] = {
-        "x86_64-linux-gnu-gcc",
+        "x86_64-linux-gnu-crgcc",
         "-Wx,target=aarch64-linux-gnu"
     };
     char * argv_diff_mode[] = {
-        "x86_64-linux-gnu-gcc",
+        "x86_64-linux-gnu-crgcc",
         "-Wx,mode=clang"
     };
     char * argv_repeat_target[] = {
@@ -178,10 +178,40 @@ TEST test_target_mode_conflict( void )
     PASS();
 }
 
+TEST test_command_prefix( void )
+{
+    char * argv_crosscc[] = { "crosscc" };
+    char * argv_target_crosscc[] = { "x86_64-linux-gnu-crosscc" };
+    char * argv_bad_plain[] = { "gcc" };
+    char * argv_bad_target[] = { "x86_64-linux-gnu-gcc" };
+    char * argv_bad_short[] = { "c" };
+    char * argv_bad_other[] = { "mycc" };
+
+    ctx_init();
+    parse_options( 1, argv_crosscc );
+    ASSERT_EQ( 0, size( &g_ctx.target ) );
+    ASSERT_EQ( 0, size( &g_ctx.mode ) );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 1, argv_target_crosscc );
+    ASSERT_STR_EQ( "x86_64-linux-gnu", first( &g_ctx.target ) );
+    ASSERT_EQ( 0, size( &g_ctx.mode ) );
+    ctx_cleanup();
+
+    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 1, argv_bad_plain ) );
+    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 1, argv_bad_target ) );
+    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 1, argv_bad_short ) );
+    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 1, argv_bad_other ) );
+
+    PASS();
+}
+
 SUITE( options_suite )
 {
     RUN_TEST( test_parse_options );
     RUN_TEST( test_exe_name );
     RUN_TEST( test_target_mode_same );
     RUN_TEST( test_target_mode_conflict );
+    RUN_TEST( test_command_prefix );
 }

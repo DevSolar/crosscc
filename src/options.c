@@ -76,8 +76,25 @@ void parse_options( int argc, char * argv[] )
                 SOLOG( TRACE, "Implicit target: '%s'", first( &g_ctx.target ) );
             }
 
-            parse_string( &g_ctx.mode, span );
-            SOLOG( TRACE, "Implicit mode: '%s'", first( &g_ctx.mode ) );
+            {
+                size_t len = (size_t)( span.end - span.begin );
+
+                if ( len == 7 && strncmp( span.begin, "crosscc", 7 ) == 0 )
+                {
+                    /* 'crosscc' has no implicit mode */
+                }
+                else if ( len >= 2 && strncmp( span.begin, "cr", 2 ) == 0 )
+                {
+                    span.begin += 2;
+                    parse_string( &g_ctx.mode, span );
+                    SOLOG( TRACE, "Implicit mode: '%s'", first( &g_ctx.mode ) );
+                }
+                else
+                {
+                    SOLOG( ERR, "Invalid command name '%s'", first( &g_ctx.command ) );
+                    exit( EXIT_FAILURE );
+                }
+            }
         }
     }
 
