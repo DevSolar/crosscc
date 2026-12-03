@@ -207,6 +207,42 @@ TEST test_command_prefix( void )
     PASS();
 }
 
+TEST test_verbose_option( void )
+{
+    char * argv_default[] = { "crosscc" };
+    char * argv_bare[] = { "crosscc", "-Wx,v" };
+    char * argv_quiet[] = { "crosscc", "-Wx,v=0" };
+    char * argv_warn[] = { "crosscc", "-Wx,v=1" };
+    char * argv_info[] = { "crosscc", "-Wx,v=2" };
+
+    ctx_init();
+    parse_options( 1, argv_default );
+    ASSERT_EQ( 1L, g_ctx.verbose );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 2, argv_bare );
+    ASSERT_EQ( 2L, g_ctx.verbose );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 2, argv_quiet );
+    ASSERT_EQ( 0L, g_ctx.verbose );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 2, argv_warn );
+    ASSERT_EQ( 1L, g_ctx.verbose );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 2, argv_info );
+    ASSERT_EQ( 2L, g_ctx.verbose );
+    ctx_cleanup();
+
+    PASS();
+}
+
 SUITE( options_suite )
 {
     RUN_TEST( test_parse_options );
@@ -214,4 +250,5 @@ SUITE( options_suite )
     RUN_TEST( test_target_mode_same );
     RUN_TEST( test_target_mode_conflict );
     RUN_TEST( test_command_prefix );
+    RUN_TEST( test_verbose_option );
 }

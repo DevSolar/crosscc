@@ -24,6 +24,8 @@ void ctx_init( void )
 #undef INIT_bool
 #undef INIT_string
 
+    g_ctx.verbose = 1;
+
     init( &g_ctx.command );
     init( &g_ctx.passthrough );
     init( &g_ctx.settings );

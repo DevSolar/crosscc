@@ -322,7 +322,7 @@ TEST test_list_targets( void )
     ASSERT( strstr( buf, "readme" ) == NULL );
 
     /* Verbose mode: includes resolved path to first matching .ini file */
-    g_ctx.verbose = 1;
+    g_ctx.verbose = 2;
     fflush( stdout );
     saved_stdout = dup( STDOUT_FILENO );
     ASSERT( saved_stdout >= 0 );

@@ -419,7 +419,7 @@ void list_targets( void )
 
     for_each( &targets, target, path )
     {
-        if ( g_ctx.verbose > 0 )
+        if ( g_ctx.verbose > 1 )
         {
             printf( "%s (%s)\n", first( target ), first( path ) );
         }

@@ -181,6 +181,13 @@ static void parse_bool( bool * dest, strspan_t span )
 static void parse_long( long * dest, strspan_t span )
 {
     char const * p = span.begin;
+
+    if ( ! span.begin || span.begin >= span.end )
+    {
+        *dest = 2;
+        return;
+    }
+
     *dest = 0;
 
     while ( p < span.end )

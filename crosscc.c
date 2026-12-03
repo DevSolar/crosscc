@@ -11,30 +11,54 @@
 #include "options.h"
 #include "config.h"
 #include "sysroot.h"
+#include "utils.h"
+
+#include <stdlib.h>
+
+static bool init_log_level( void )
+{
+    char const * env_log = getenv( "CROSSCC_LOG" );
+
+    if ( env_log != NULL )
+    {
+        if ( stricmp( env_log, "debug" ) == 0 )
+        {
+            solog_config.level = SOLOG_LVL_DEBUG;
+            return true;
+        }
+
+        if ( stricmp( env_log, "trace" ) == 0 )
+        {
+            solog_config.level = SOLOG_LVL_TRACE;
+            return true;
+        }
+    }
+
+    solog_config.level = SOLOG_LVL_WARN;
+    return false;
+}
 
 int main( int argc, char * argv[] )
 {
+    bool env_log = init_log_level();
+
     ctx_init();
     parse_options( argc, argv );
 
-    switch ( g_ctx.verbose )
+    if ( ! env_log )
     {
-        case 0:
-            SOLOG( TRACE, "Setting ERR verbosity" );
-            solog_config.level = SOLOG_LVL_ERR;
-            break;
-        case 2:
-            SOLOG( TRACE, "Setting DEBUG verbosity" );
-            solog_config.level = SOLOG_LVL_DEBUG;
-            break;
-        case 99:
-            SOLOG( TRACE, "Setting TRACE verbosity" );
-            solog_config.level = SOLOG_LVL_TRACE;
-            break;
-        default:
-            SOLOG( TRACE, "Setting INFO verbosity" );
-            solog_config.level = SOLOG_LVL_INFO;
-            break;
+        switch ( g_ctx.verbose )
+        {
+            case 0:
+                solog_config.level = SOLOG_LVL_ERR;
+                break;
+            case 1:
+                solog_config.level = SOLOG_LVL_WARN;
+                break;
+            default:
+                solog_config.level = SOLOG_LVL_INFO;
+                break;
+        }
     }
 
     if ( g_ctx.help )

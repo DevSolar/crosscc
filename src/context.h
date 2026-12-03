@@ -17,7 +17,7 @@
     X( profile,  'p',   bool, "Enable profiling options" ) \
     X( sanitize, 's',   bool, "Enable sanitizing options" ) \
     X( target,   't', string, "Build target (x86_64, aarch64, ...)" ) \
-    X( verbose,  'v',   long, "Set verbosity level (0=quiet, 2=debug)" )
+    X( verbose,  'v',   long, "Set verbosity level (0=quiet, 1=warn, 2=info)" )
 
 #if defined( __clang__ )
 #pragma clang diagnostic push
