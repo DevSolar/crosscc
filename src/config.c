@@ -142,11 +142,17 @@ static bool parse_key_value( string * line, string * section )
     }
     else
     {
-        char * p = strpbrk( s, ";#" );
+        char * p = s;
 
-        if ( p )
+        while ( *p )
         {
-            *p = '\0';
+            if ( *p == '#' || ( *p == ';' && ( p == s || *( p - 1 ) == ' ' || *( p - 1 ) == '\t' ) ) )
+            {
+                *p = '\0';
+                break;
+            }
+
+            ++p;
         }
 
         rtrim( s );

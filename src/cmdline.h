@@ -1,0 +1,16 @@
+#ifndef CROSSCC_SRC_CMDLINE_H
+#define CROSSCC_SRC_CMDLINE_H
+
+#include "support/cc_include.h"
+
+typedef struct
+{
+    vec( string ) args;
+    vec( string ) env;
+} cmdline_t;
+
+void cmdline_init( cmdline_t * cmd );
+void cmdline_cleanup( cmdline_t * cmd );
+void build_cmdline( cmdline_t * cmd );
+
+#endif

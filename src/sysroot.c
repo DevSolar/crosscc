@@ -200,7 +200,20 @@ void sysroot_archive_download( sysroot_archive_t * archive )
 
     if ( size( &command ) == 0 )
     {
-        SOLOG( ERR, "Empty sysroot.download command" );
+        string url = get_setting_expanded( "sysroot", "url" );
+        string dest;
+        init( &dest );
+        push_fmt( &dest, first( &archive->path ) );
+        append_archive_basename( &dest, &archive->basename );
+        cleanup( &command );
+        command = get_setting_expanded( "settings", "download", first( &url ), first( &dest ) );
+        cleanup( &dest );
+        cleanup( &url );
+    }
+
+    if ( size( &command ) == 0 )
+    {
+        SOLOG( ERR, "Empty sysroot.download / settings.download command" );
         cleanup( &command );
         goto fail;
     }
@@ -340,7 +353,7 @@ void provision_sysroot( void )
         goto fail;
     }
 
-    command = get_setting_expanded( "sysroot", "unpack", first( &archive.path ) );
+    command = get_setting_expanded( "sysroot", "unpack", first( &archive.path ), first( &base ) );
 
     if ( size( &command ) == 0 )
     {

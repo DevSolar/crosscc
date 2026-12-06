@@ -39,6 +39,7 @@ TEST test_expand_latest_tmp( void )
     span.begin = first( &input ) + 16;
     span.end = last( &input );
     expand_latest( &input, &span );
+    cleanup( &input );
     PASS();
 }
 
@@ -285,6 +286,85 @@ TEST test_expand_deferred_latest( void )
     PASS();
 }
 
+TEST test_expand_env_unset_and_fallback( void )
+{
+    string input;
+
+    ctx_init();
+
+    /* Unset env var followed by '/' drops the path segment to avoid root '/' */
+    init( &input );
+    push_fmt( &input, "{ENV:CROSSCC_UNSET_VAR_9999}/crosscc" );
+    ASSERT_EQ( 0, expand( &input ) );
+    ASSERT_STR_EQ( "", first( &input ) );
+    cleanup( &input );
+
+    /* Unset env var in semicolon-separated list drops only that entry */
+    init( &input );
+    push_fmt( &input, "ini;{ENV:CROSSCC_UNSET_VAR_9999}/crosscc/ini" );
+    ASSERT_EQ( 0, expand( &input ) );
+    ASSERT_STR_EQ( "ini", first( &input ) );
+    cleanup( &input );
+
+    /* Unset env var followed by another macro in semicolon-separated list */
+    insert_setting( "env.CROSSCC_SET_VAR_9999", "/opt/set" );
+    init( &input );
+    push_fmt( &input, "{ENV:CROSSCC_UNSET_VAR_9999}/crosscc;{ENV:CROSSCC_SET_VAR_9999}/ini" );
+    ASSERT_EQ( 0, expand( &input ) );
+    ASSERT_STR_EQ( "/opt/set/ini", first( &input ) );
+    cleanup( &input );
+
+    /* Unset env var in the middle of a semicolon-separated list */
+    init( &input );
+    push_fmt( &input, "first;{ENV:CROSSCC_UNSET_VAR_9999}/mid;{ENV:CROSSCC_SET_VAR_9999}/last" );
+    ASSERT_EQ( 0, expand( &input ) );
+    ASSERT_STR_EQ( "first;/opt/set/last", first( &input ) );
+    cleanup( &input );
+
+    /* Fallback to [env] section in settings */
+    insert_setting( "env.CROSSCC_UNSET_VAR_9999", "/opt/fallback" );
+    init( &input );
+    push_fmt( &input, "{ENV:CROSSCC_UNSET_VAR_9999}/crosscc" );
+    ASSERT_EQ( 0, expand( &input ) );
+    ASSERT_STR_EQ( "/opt/fallback/crosscc", first( &input ) );
+    cleanup( &input );
+
+    ctx_cleanup();
+    PASS();
+}
+
+TEST test_expand_latest_in_flags( void )
+{
+    char const * base_dir = "test_expand_flags_tmp";
+    char const * v1_dir = "test_expand_flags_tmp/10.2.0";
+    char const * v2_dir = "test_expand_flags_tmp/11.2.1";
+    string input;
+
+    rmdir( v1_dir );
+    rmdir( v2_dir );
+    rmdir( base_dir );
+
+    ASSERT_EQ( 0, mkdir( base_dir, 0755 ) );
+    ASSERT_EQ( 0, mkdir( v1_dir, 0755 ) );
+    ASSERT_EQ( 0, mkdir( v2_dir, 0755 ) );
+
+    ctx_init();
+    insert_setting( "test.dir", base_dir );
+
+    init( &input );
+    push_fmt( &input, "-Wall -B{test.dir}/{LATEST} -L{test.dir}/{LATEST}" );
+    ASSERT_EQ( 0, expand( &input ) );
+    ASSERT_STR_EQ( "-Wall -Btest_expand_flags_tmp/11.2.1 -Ltest_expand_flags_tmp/11.2.1", first( &input ) );
+
+    cleanup( &input );
+    ctx_cleanup();
+
+    rmdir( v1_dir );
+    rmdir( v2_dir );
+    rmdir( base_dir );
+    PASS();
+}
+
 SUITE( expand_suite )
 {
     RUN_TEST( test_expand_latest_null_and_invalid_span );
@@ -300,4 +380,6 @@ SUITE( expand_suite )
     RUN_TEST( test_expand_integration_default );
     RUN_TEST( test_expand_recursive_and_cyclic );
     RUN_TEST( test_expand_deferred_latest );
+    RUN_TEST( test_expand_env_unset_and_fallback );
+    RUN_TEST( test_expand_latest_in_flags );
 }

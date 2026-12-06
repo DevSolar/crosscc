@@ -40,6 +40,10 @@ TEST test_load_repo_ini_and_target( void )
     ASSERT( val != NULL );
     ASSERT_STR_EQ( "static", first( val ) );
 
+    val = get_setting( "settings", "inifiles" );
+    ASSERT( val != NULL );
+    ASSERT_STR_EQ( "ini;{ENV:XDG_DATA_HOME}/crosscc/ini", first( val ) );
+
     /* Point settings.inifiles to repo's ini/ directory and load aarch64.ini */
     init( &k );
     init( &v );
@@ -57,6 +61,10 @@ TEST test_load_repo_ini_and_target( void )
     val = get_setting( "settings", "id" );
     ASSERT( val != NULL );
     ASSERT_STR_EQ( "aarch64-linux-musl", first( val ) );
+
+    val = get_setting( "compiler-c", "binary" );
+    ASSERT( val != NULL );
+    ASSERT_STR_EQ( "{settings.id}-gcc;clang;gcc", first( val ) );
 
     val = get_setting( "debugger", "flags" );
     ASSERT( val != NULL );
@@ -84,6 +92,8 @@ TEST test_ini_syntax_features( void )
         "[  sec_one  ] # section comment\n"
         "eq_key = value_one ; inline comment\n"
         "colon_key : value_two # hash comment\n"
+        "semi_list = a;b;c ; inline comment\n"
+        "comment_only_semi = ; only a comment\n"
         "empty_key =\n"
         "single_quoted = 'hello ; world # 1' ; comment after quote\n"
         "double_quoted = \"foo : bar = 2\" # comment after quote\n"
@@ -106,6 +116,14 @@ TEST test_ini_syntax_features( void )
     val = get_setting( "sec_one", "colon_key" );
     ASSERT( val != NULL );
     ASSERT_STR_EQ( "value_two", first( val ) );
+
+    val = get_setting( "sec_one", "semi_list" );
+    ASSERT( val != NULL );
+    ASSERT_STR_EQ( "a;b;c", first( val ) );
+
+    val = get_setting( "sec_one", "comment_only_semi" );
+    ASSERT( val != NULL );
+    ASSERT_EQ( 0, size( val ) );
 
     val = get_setting( "sec_one", "empty_key" );
     ASSERT( val != NULL );

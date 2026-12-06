@@ -26,15 +26,19 @@ CFLAGS = -std=c11 -Weverything -g -I ./src \
          -Wno-unused-macros \
          -Wno-used-but-marked-unused
 
-MODULES = src/config \
+MODULES = src/cmdline \
+          src/config \
           src/context \
+          src/execute \
           src/expand \
           src/options \
           src/sysroot \
           src/utils
 
-TEST_MODULES = test/config_test \
+TEST_MODULES = test/cmdline_test \
+               test/config_test \
                test/context_test \
+               test/execute_test \
                test/expand_test \
                test/options_test \
                test/sysroot_test \

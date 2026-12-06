@@ -16,6 +16,7 @@ void replace_span( string * input, strspan_t * span, char const * rep, size_t re
 
 #define MACRO_TYPES(X)        \
     X( STR_ARGS, "ARGS:" )    \
+    X( STR_ARG, "ARG:" )      \
     X( STR_ENV, "ENV:" )      \
     X( STR_LATEST, "LATEST" )
 
@@ -127,6 +128,7 @@ int vexpand( string * input, va_list ap )
                     ++replacements;
                     break;
                 case STR_ARGS:
+                case STR_ARG:
                 {
                     va_list ap_copy;
                     va_copy( ap_copy, ap );
@@ -198,11 +200,16 @@ void replace_span( string * input, strspan_t * span, char const * rep, size_t re
 void expand_args( string * input, strspan_t * span, va_list ap )
 {
     char const * val = NULL;
-    size_t const prefix_len = macro_type_map[ STR_ARGS ].len;
+    size_t prefix_len = macro_type_map[ STR_ARGS ].len;
 
     if ( ! input || ! span || ! span->begin || ! span->end || span->begin >= span->end )
     {
         return;
+    }
+
+    if ( strncmp( span->begin + 1, macro_type_map[ STR_ARG ].prefix, macro_type_map[ STR_ARG ].len ) == 0 )
+    {
+        prefix_len = macro_type_map[ STR_ARG ].len;
     }
 
     if ( span->end > span->begin + 1 + prefix_len + 1 )
@@ -248,9 +255,53 @@ void expand_env( string * input, strspan_t * span )
         if ( strchr( first( &envvar ), '=' ) == NULL )
         {
             val = getenv( first( &envvar ) );
+
+            if ( val == NULL || *val == '\0' )
+            {
+                string * cfg_val = get_setting( "env", first( &envvar ) );
+
+                if ( cfg_val != NULL && size( cfg_val ) > 0 )
+                {
+                    val = first( cfg_val );
+                }
+                else
+                {
+                    val = NULL;
+                }
+            }
         }
 
         SOLOG( TRACE, "Expanded {ENV:%s} -> '%s'", first( &envvar ), val ? val : "(null)" );
+
+        if ( val == NULL &&
+             span->end < end( input ) &&
+             ( *span->end == '/' || *span->end == '\\' ) &&
+             ( span->begin == first( input ) || strchr( ";: \t=", *( span->begin - 1 ) ) != NULL ) )
+        {
+            strspan_t erase_span = { span->begin, span->end };
+
+            SOLOG( WARN, "Environment variable '%s' is unset or empty; dropping path segment to avoid root path", first( &envvar ) );
+
+            while ( erase_span.end < end( input ) && strchr( "; \t", *erase_span.end ) == NULL )
+            {
+                ++erase_span.end;
+            }
+
+            if ( erase_span.end < end( input ) && *erase_span.end == ';' )
+            {
+                ++erase_span.end;
+            }
+            else if ( erase_span.begin > first( input ) && *( erase_span.begin - 1 ) == ';' )
+            {
+                --erase_span.begin;
+            }
+
+            cleanup( &envvar );
+            *span = erase_span;
+            replace_span( input, span, "", 0 );
+            return;
+        }
+
         cleanup( &envvar );
     }
 
@@ -269,10 +320,12 @@ void expand_latest( string * input, strspan_t * span )
     if ( span->end == span->begin + 1 + prefix_len + 1 )
     {
         strspan_t prefix = { first( input ), span->begin };
-        strspan_t suffix = { span->end, end( input ) };
-        strspan_t dirpath = { prefix.begin, strrpbrk( &prefix, "\\/" ) };
+        char const * tok_end = strpbrk( span->end, " \t\"';" );
+        strspan_t suffix = { span->end, tok_end ? tok_end : end( input ) };
+        strspan_t dirpath;
         strspan_t candidate_prefix;
-        strspan_t candidate_suffix = { suffix.begin, strpbrk( suffix.begin, "\\/" ) };
+        char const * cand_suf_end = strpbrk( suffix.begin, "\\/ \t\"';" );
+        strspan_t candidate_suffix = { suffix.begin, ( cand_suf_end && cand_suf_end < suffix.end ) ? cand_suf_end : suffix.end };
         strspan_t path_suffix;
         size_t dirpath_len, candidate_prefix_len, candidate_suffix_len;
         DIR * dir;
@@ -281,13 +334,26 @@ void expand_latest( string * input, strspan_t * span )
         init( &buf );
         init( &latest );
 
+        /* Find token start (after whitespace, quotes, '=', or ';') and strip -I/-L/-B flag prefix */
+        {
+            char const * tok_start = strrpbrk( &prefix, " \t\"'=;" );
+            prefix.begin = tok_start ? tok_start + 1 : first( input );
+
+            if ( prefix.end - prefix.begin >= 2 &&
+                 prefix.begin[0] == '-' &&
+                 ( prefix.begin[1] == 'I' || prefix.begin[1] == 'L' || prefix.begin[1] == 'B' ) )
+            {
+                prefix.begin += 2;
+            }
+        }
+
+        dirpath = (strspan_t){ prefix.begin, strrpbrk( &prefix, "\\/" ) };
         dirpath.end = dirpath.end ? dirpath.end + 1 : dirpath.begin;
         dirpath_len = (size_t)( dirpath.end - dirpath.begin );
 
         candidate_prefix = (strspan_t){ dirpath.end, prefix.end };
         candidate_prefix_len = (size_t)( candidate_prefix.end - candidate_prefix.begin );
 
-        candidate_suffix.end = candidate_suffix.end ? candidate_suffix.end : suffix.end;
         candidate_suffix_len = (size_t)( candidate_suffix.end - candidate_suffix.begin );
 
         path_suffix = (strspan_t){ candidate_suffix.end, suffix.end };
@@ -322,7 +388,8 @@ void expand_latest( string * input, strspan_t * span )
                 {
                     clear( &buf );
                     push_n( &buf, dirpath.begin, dirpath_len );
-                    push_fmt( &buf, entry->d_name, path_suffix.begin );
+                    push_fmt( &buf, entry->d_name );
+                    push_n( &buf, path_suffix.begin, (size_t)( path_suffix.end - path_suffix.begin ) );
 
                     if ( file_readable( first( &buf ) ) || dir_readable( first( &buf ) ) )
                     {

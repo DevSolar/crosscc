@@ -11,6 +11,8 @@
 #include "options.h"
 #include "config.h"
 #include "sysroot.h"
+#include "cmdline.h"
+#include "execute.h"
 #include "utils.h"
 
 #include <stdlib.h>
@@ -40,6 +42,7 @@ static bool init_log_level( void )
 
 int main( int argc, char * argv[] )
 {
+    int rc = EXIT_SUCCESS;
     bool env_log = init_log_level();
 
     ctx_init();
@@ -72,11 +75,17 @@ int main( int argc, char * argv[] )
     }
     else
     {
+        cmdline_t cmd;
         load_ini();
         resolve_mode();
         load_target_ini();
         provision_sysroot();
+        cmdline_init( &cmd );
+        build_cmdline( &cmd );
+        rc = execute_cmdline( &cmd );
+        cmdline_cleanup( &cmd );
     }
 
     ctx_cleanup();
+    return rc;
 }

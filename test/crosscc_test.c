@@ -11,6 +11,8 @@ SUITE_EXTERN( options_suite );
 SUITE_EXTERN( expand_suite );
 SUITE_EXTERN( config_suite );
 SUITE_EXTERN( sysroot_suite );
+SUITE_EXTERN( cmdline_suite );
+SUITE_EXTERN( execute_suite );
 
 GREATEST_MAIN_DEFS();
 
@@ -24,5 +26,7 @@ int main( int argc, char * argv[] )
     RUN_SUITE( expand_suite );
     RUN_SUITE( config_suite );
     RUN_SUITE( sysroot_suite );
+    RUN_SUITE( cmdline_suite );
+    RUN_SUITE( execute_suite );
     GREATEST_MAIN_END();
 }

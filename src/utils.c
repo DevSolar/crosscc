@@ -686,7 +686,7 @@ string get_setting_expanded( char const * section, char const * key, ... )
     string value;
     init( &value );
 
-    if ( ( val_ref = get_setting( section, key ) ) )
+    if ( ( val_ref = get_setting( section, key ) ) && size( val_ref ) > 0 )
     {
         va_list ap;
         push_fmt( &value, first( val_ref ) );
