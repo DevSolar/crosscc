@@ -85,7 +85,7 @@ static bool parse_section( string * line, string * section )
 }
 
 /* Parse x = y */
-static bool parse_key_value( string * line, string * section )
+static bool parse_key_value( string * line, string * section, map( string, string ) * settings )
 {
     /* Pointing at the assignment */
     char * s = strpbrk( first( line ), ":=" );
@@ -175,18 +175,26 @@ static bool parse_key_value( string * line, string * section )
     }
 
     SOLOG( TRACE, "Insert {%s}, {%s}", first( &key ), first( &value ) );
-    insert( &g_ctx.settings, key, value );
+
+    if ( insert( settings, key, value ) == NULL )
+    {
+        cleanup( &key );
+        cleanup( &value );
+        return false;
+    }
+
     return true;
 }
 
-/* Parse .ini file */
-static void parse( char const * filename )
+/* Parse .ini file into target settings map */
+static bool parse_into( char const * filename, map( string, string ) * settings )
 {
     FILE * fh;
     int lineno = 0;
+    int rc;
     string section;
     string line;
-    bool fail = false;
+    bool ok = true;
 
     init( &section );
     init( &line );
@@ -194,10 +202,12 @@ static void parse( char const * filename )
     if ( ! filename || ! *filename || ( fh = fopen( filename, "r" ) ) == NULL )
     {
         SOLOG( ERR, "Could not read config file." );
-        exit( EXIT_FAILURE );
+        cleanup( &section );
+        cleanup( &line );
+        return false;
     }
 
-    while ( get_line( fh, &line, &lineno ) > 0 )
+    while ( ( rc = get_line( fh, &line, &lineno ) ) > 0 )
     {
         switch ( *first( &line ) )
         {
@@ -209,27 +219,37 @@ static void parse( char const * filename )
                 if ( ! parse_section( &line, &section ) )
                 {
                     SOLOG( ERR, "Malformed .ini file: '%s', line %d", filename, lineno );
-                    fail = true;
+                    ok = false;
                     goto end;
                 }
                 break;
             default:
-                if ( ! parse_key_value( &line, &section ) )
+                if ( ! parse_key_value( &line, &section, settings ) )
                 {
                     SOLOG( ERR, "Malformed .ini file: '%s', line %d", filename, lineno );
-                    fail = true;
+                    ok = false;
                     goto end;
                 }
                 break;
         }
     }
 
+    if ( rc < 0 )
+    {
+        ok = false;
+    }
+
 end:
     fclose( fh );
     cleanup( &section );
     cleanup( &line );
+    return ok;
+}
 
-    if ( fail )
+/* Parse .ini file into global context settings */
+static void parse( char const * filename )
+{
+    if ( ! parse_into( filename, &g_ctx.settings ) )
     {
         exit( EXIT_FAILURE );
     }
@@ -413,28 +433,133 @@ static bool list_targets_cb( string * dir, void * udata )
     return true;
 }
 
+typedef struct
+{
+    string name;
+    string description;
+    string path;
+} target_entry_t;
+
+static int cmp_target_entry( void const * lhs, void const * rhs )
+{
+    target_entry_t * a = (target_entry_t *)lhs;
+    target_entry_t * b = (target_entry_t *)rhs;
+    int cmp = strcmp( first( &a->name ), first( &b->name ) );
+
+    if ( cmp == 0 )
+    {
+        cmp = strcmp( first( &a->path ), first( &b->path ) );
+    }
+
+    return cmp;
+}
+
 void list_targets( void )
 {
     map( string, string ) targets;
+    vec( target_entry_t ) entries;
     string inifiles = get_setting_expanded( "settings", "inifiles" );
+    size_t max_name_len = 0;
 
     init( &targets );
+    init( &entries );
     foreach( first( &inifiles ), ";", list_targets_cb, &targets );
     erase( &targets, "crosscc" );
     erase( &targets, "config" );
 
     for_each( &targets, target, path )
     {
-        if ( g_ctx.verbose > 1 )
+        map( string, string ) target_settings;
+        string * name_val;
+        string * desc_val;
+        target_entry_t entry;
+
+        init( &target_settings );
+
+        if ( ! parse_into( first( path ), &target_settings ) )
         {
-            printf( "%s (%s)\n", first( target ), first( path ) );
+            SOLOG( WARN, "Skipping malformed target file '%s'", first( path ) );
+            cleanup( &target_settings );
+            continue;
+        }
+
+        name_val = get( &target_settings, "settings.name" );
+        desc_val = get( &target_settings, "settings.description" );
+
+        if ( name_val != NULL && size( name_val ) > 0 )
+        {
+            init_clone( &entry.name, name_val );
         }
         else
         {
-            printf( "%s\n", first( target ) );
+            init_clone( &entry.name, target );
+        }
+
+        if ( desc_val != NULL && size( desc_val ) > 0 )
+        {
+            init_clone( &entry.description, desc_val );
+        }
+        else
+        {
+            init( &entry.description );
+        }
+
+        init_clone( &entry.path, path );
+
+        if ( size( &entry.name ) > max_name_len )
+        {
+            max_name_len = size( &entry.name );
+        }
+
+        if ( push( &entries, entry ) == NULL )
+        {
+            cleanup( &entry.name );
+            cleanup( &entry.description );
+            cleanup( &entry.path );
+        }
+
+        cleanup( &target_settings );
+    }
+
+    if ( size( &entries ) > 1 )
+    {
+        qsort( first( &entries ), size( &entries ), sizeof( target_entry_t ), cmp_target_entry );
+    }
+
+    for_each( &entries, entry )
+    {
+        if ( size( &entry->description ) > 0 )
+        {
+            if ( g_ctx.verbose > 1 )
+            {
+                printf( "%-*s  %s (%s)\n", (int)max_name_len, first( &entry->name ), first( &entry->description ), first( &entry->path ) );
+            }
+            else
+            {
+                printf( "%-*s  %s\n", (int)max_name_len, first( &entry->name ), first( &entry->description ) );
+            }
+        }
+        else
+        {
+            if ( g_ctx.verbose > 1 )
+            {
+                printf( "%s (%s)\n", first( &entry->name ), first( &entry->path ) );
+            }
+            else
+            {
+                printf( "%s\n", first( &entry->name ) );
+            }
         }
     }
 
+    for_each( &entries, entry )
+    {
+        cleanup( &entry->name );
+        cleanup( &entry->description );
+        cleanup( &entry->path );
+    }
+
+    cleanup( &entries );
     cleanup( &targets );
     cleanup( &inifiles );
 }

@@ -278,6 +278,9 @@ TEST test_list_targets( void )
     char const * t1 = "test_list1_tmp/alpha.ini";
     char const * t1_dup = "test_list2_tmp/alpha.ini";
     char const * t2 = "test_list2_tmp/beta.ini";
+    char const * t3 = "test_list1_tmp/gamma.ini";
+    char const * t4 = "test_list2_tmp/delta.ini";
+    char const * t_bad = "test_list1_tmp/malformed.ini";
     char const * cfg_ini = "test_list1_tmp/config.ini";
     char const * crosscc_ini = "test_list2_tmp/crosscc.ini";
     char const * dot_ini = "test_list1_tmp/.ini";
@@ -287,16 +290,18 @@ TEST test_list_targets( void )
     string k, v;
     int saved_stdout;
     FILE * cap_fh;
-    char buf[ 256 ];
+    char buf[ 1024 ];
     size_t nread;
-    char * alpha_pos;
 
     mkdir( dir1, 0700 );
     mkdir( dir2, 0700 );
     mkdir( sub_dir, 0700 );
-    write_text_file( t1, "[settings]\nname = alpha\n" );
-    write_text_file( t1_dup, "[settings]\nname = alpha\n" );
-    write_text_file( t2, "[settings]\nname = beta\n" );
+    write_text_file( t1, "[settings]\nname = alpha\ndescription = First alpha\n" );
+    write_text_file( t1_dup, "[settings]\nname = alpha\ndescription = Second alpha\n" );
+    write_text_file( t2, "[settings]\nname = beta-long\ndescription = Beta target\n" );
+    write_text_file( t3, "[settings]\ndescription = Gamma fallback\n" );
+    write_text_file( t4, "[settings]\nname = delta\n" );
+    write_text_file( t_bad, "[unclosed\n" );
     write_text_file( cfg_ini, "[settings]\n" );
     write_text_file( crosscc_ini, "[settings]\n" );
     write_text_file( dot_ini, "[settings]\n" );
@@ -330,14 +335,17 @@ TEST test_list_targets( void )
     buf[ nread ] = '\0';
     fclose( cap_fh );
 
-    alpha_pos = strstr( buf, "alpha\n" );
-    ASSERT( alpha_pos != NULL );
-    ASSERT( strstr( alpha_pos + 1, "alpha\n" ) == NULL );
-    ASSERT( strstr( buf, "beta\n" ) != NULL );
-    ASSERT( strstr( buf, "config" ) == NULL );
-    ASSERT( strstr( buf, "crosscc" ) == NULL );
-    ASSERT( strstr( buf, "subdir" ) == NULL );
-    ASSERT( strstr( buf, "readme" ) == NULL );
+    /* Sorted by name, column-aligned to longest name ("beta-long", width 9),
+     * empty description omitted without trailing spaces, malformed skipped,
+     * and g_ctx.settings not polluted by target .ini keys.
+     */
+    ASSERT_STR_EQ(
+        "alpha      First alpha\n"
+        "beta-long  Beta target\n"
+        "delta\n"
+        "gamma      Gamma fallback\n",
+        buf );
+    ASSERT( get_setting( "settings", "description" ) == NULL );
 
     /* Verbose mode: includes resolved path to first matching .ini file */
     g_ctx.verbose = 2;
@@ -361,9 +369,12 @@ TEST test_list_targets( void )
     buf[ nread ] = '\0';
     fclose( cap_fh );
 
-    ASSERT( strstr( buf, "alpha (test_list1_tmp/alpha.ini)\n" ) != NULL );
-    ASSERT( strstr( buf, "test_list2_tmp/alpha.ini" ) == NULL );
-    ASSERT( strstr( buf, "beta (test_list2_tmp/beta.ini)\n" ) != NULL );
+    ASSERT_STR_EQ(
+        "alpha      First alpha (test_list1_tmp/alpha.ini)\n"
+        "beta-long  Beta target (test_list2_tmp/beta.ini)\n"
+        "delta (test_list2_tmp/delta.ini)\n"
+        "gamma      Gamma fallback (test_list1_tmp/gamma.ini)\n",
+        buf );
 
     ctx_cleanup();
 
@@ -371,6 +382,9 @@ TEST test_list_targets( void )
     remove( t1 );
     remove( t1_dup );
     remove( t2 );
+    remove( t3 );
+    remove( t4 );
+    remove( t_bad );
     remove( cfg_ini );
     remove( crosscc_ini );
     remove( dot_ini );
@@ -378,6 +392,50 @@ TEST test_list_targets( void )
     rmdir( sub_dir );
     rmdir( dir1 );
     rmdir( dir2 );
+
+    PASS();
+}
+
+TEST test_list_repo_targets( void )
+{
+    char const * out_file = "test_list_repo_out_tmp.txt";
+    string k, v;
+    int saved_stdout;
+    FILE * cap_fh;
+    char buf[ 256 ];
+    size_t nread;
+
+    ctx_init();
+    init( &k );
+    init( &v );
+    push_fmt( &k, "settings.inifiles" );
+    push_fmt( &v, "ini" );
+    insert( &g_ctx.settings, k, v );
+
+    fflush( stdout );
+    saved_stdout = dup( STDOUT_FILENO );
+    ASSERT( saved_stdout >= 0 );
+    cap_fh = fopen( out_file, "w" );
+    ASSERT( cap_fh != NULL );
+    dup2( fileno( cap_fh ), STDOUT_FILENO );
+    fclose( cap_fh );
+
+    list_targets();
+
+    fflush( stdout );
+    dup2( saved_stdout, STDOUT_FILENO );
+    close( saved_stdout );
+
+    cap_fh = fopen( out_file, "r" );
+    ASSERT( cap_fh != NULL );
+    nread = fread( buf, 1, sizeof( buf ) - 1, cap_fh );
+    buf[ nread ] = '\0';
+    fclose( cap_fh );
+
+    ASSERT_STR_EQ( "aarch64  Linux ARM 64-bit (Little Endian)\n", buf );
+
+    ctx_cleanup();
+    remove( out_file );
 
     PASS();
 }
@@ -445,5 +503,6 @@ SUITE( config_suite )
     RUN_TEST( test_load_ini_precedence );
     RUN_TEST( test_load_target_ini_search_paths );
     RUN_TEST( test_list_targets );
+    RUN_TEST( test_list_repo_targets );
     RUN_TEST( test_resolve_mode );
 }
