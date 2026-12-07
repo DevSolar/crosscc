@@ -22,14 +22,35 @@
 
 static void print_dryrun( cmdline_t * cmd )
 {
+    string line;
     size_t i;
 
-    printf( "[dryrun]" );
+    init( &line );
 
     for ( i = 0; i < size( &cmd->env ); ++i )
     {
         string * e = get( &cmd->env, i );
-        printf( " %s", first( e ) );
+        char const * s = first( e );
+
+        if ( strchr( s, ' ' ) != NULL || strchr( s, '\t' ) != NULL )
+        {
+            char const * eq = strchr( s, '=' );
+
+            if ( eq != NULL )
+            {
+                push( &line, ' ' );
+                push_n( &line, s, (size_t)( eq - s ) + 1 );
+                push_fmt( &line, "\"", eq + 1, "\"" );
+            }
+            else
+            {
+                push_fmt( &line, " \"", s, "\"" );
+            }
+        }
+        else
+        {
+            push_fmt( &line, " ", s );
+        }
     }
 
     for ( i = 0; i < size( &cmd->args ); ++i )
@@ -39,15 +60,16 @@ static void print_dryrun( cmdline_t * cmd )
 
         if ( strchr( s, ' ' ) != NULL || strchr( s, '\t' ) != NULL )
         {
-            printf( " \"%s\"", s );
+            push_fmt( &line, " \"", s, "\"" );
         }
         else
         {
-            printf( " %s", s );
+            push_fmt( &line, " ", s );
         }
     }
 
-    printf( "\n" );
+    SOLOG( INFO, "[dryrun]%s", first( &line ) );
+    cleanup( &line );
 }
 
 #ifndef _WIN32

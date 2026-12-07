@@ -302,7 +302,7 @@ TEST test_provision_sysroot_dryrun( void )
     g_ctx.dryrun = true;
     set_setting( "settings.cache", cache_dir );
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
-    set_setting( "sysroot.download", "false {ARGS:1} {ARGS:2}" );
+    set_setting( "settings.download", "false {ARG:1} {ARG:2}" );
     set_setting( "sysroot.checksum", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
@@ -453,6 +453,45 @@ TEST test_provision_sysroot_errors( void )
     PASS();
 }
 
+TEST test_provision_sysroot_download_creates_cache_dir( void )
+{
+    char const * cache_parent = "test_provision_dl_parent_tmp";
+    char const * cache_dir = "test_provision_dl_parent_tmp/cache";
+    char const * archive_file = "test_provision_dl_parent_tmp/cache/sysroot.tar.xz";
+    char const * base_dir = "test_provision_dl_base_tmp";
+    char const * sub_dir = "test_provision_dl_base_tmp/sub";
+
+    rmdir( sub_dir );
+    rmdir( base_dir );
+    remove( archive_file );
+    rmdir( cache_dir );
+    rmdir( cache_parent );
+
+    ctx_init();
+    set_setting( "settings.cache", cache_dir );
+    set_setting( "settings.download", "test '{ARG:1}' = 'https://example.com/sysroot.tar.xz' && printf 'abc' > '{ARG:2}'" );
+    set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
+    set_setting( "sysroot.checksum", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" );
+    set_setting( "sysroot.base", base_dir );
+    set_setting( "sysroot.dir", "{sysroot.base}/sub" );
+    set_setting( "sysroot.unpack", "test -f '{ARG:1}' && mkdir -p '{ARG:2}/sub'" );
+
+    provision_sysroot();
+
+    ASSERT_EQ( true, file_readable( archive_file ) );
+    ASSERT_EQ( true, sysroot_exists() );
+
+    ctx_cleanup();
+
+    rmdir( sub_dir );
+    rmdir( base_dir );
+    remove( archive_file );
+    rmdir( cache_dir );
+    rmdir( cache_parent );
+
+    PASS();
+}
+
 SUITE( sysroot_suite )
 {
     RUN_TEST( test_sysroot_exists );
@@ -461,5 +500,6 @@ SUITE( sysroot_suite )
     RUN_TEST( test_provision_sysroot_already_exists );
     RUN_TEST( test_provision_sysroot_dryrun );
     RUN_TEST( test_provision_sysroot_unpack_and_setup );
+    RUN_TEST( test_provision_sysroot_download_creates_cache_dir );
     RUN_TEST( test_provision_sysroot_errors );
 }

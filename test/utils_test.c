@@ -356,6 +356,25 @@ TEST test_foreach( void )
     ASSERT_EQ( -1, foreach( "foo,bar", NULL, callback_func, &userdata ) );
     ASSERT_EQ( -1, foreach( "'unmatched quote", ",", callback_func, &userdata ) );
     ASSERT_EQ( -1, foreach( "'partially'quoted", ",", callback_func, &userdata ) );
+    ASSERT_EQ( -1, foreach( "FOO=\"unmatched", " ", callback_func, &userdata ) );
+
+    cleanup_userdata( &userdata );
+
+    /* 7. Mid-token quotes (e.g. env assignments and flag options with spaces) */
+    init( &userdata.tokens );
+    userdata.max_count = 0;
+
+    ASSERT_EQ( 3, foreach( "FOO=\"bar baz\" --sysroot='/path with spaces' PLAIN", " \t", callback_func, &userdata ) );
+    ASSERT_EQ( 3, size( &userdata.tokens ) );
+
+    {
+        string * t0 = get( &userdata.tokens, 0 );
+        string * t1 = get( &userdata.tokens, 1 );
+        string * t2 = get( &userdata.tokens, 2 );
+        ASSERT_STR_EQ( "FOO=bar baz", first( t0 ) );
+        ASSERT_STR_EQ( "--sysroot=/path with spaces", first( t1 ) );
+        ASSERT_STR_EQ( "PLAIN", first( t2 ) );
+    }
 
     cleanup_userdata( &userdata );
 

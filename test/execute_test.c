@@ -1,11 +1,11 @@
 #define _POSIX_C_SOURCE 200809L
 #include "support/greatest.h"
+#include "support/solog.h"
 #include "execute.h"
 #include "context.h"
 
 #include <stdio.h>
 #include <string.h>
-#include <unistd.h>
 
 static void push_str( vec( string ) * list, char const * s )
 {
@@ -60,11 +60,11 @@ TEST test_execute_env_vars( void )
 
 TEST test_execute_dryrun( void )
 {
-    char const * out_file = "test_execute_dryrun_out_tmp.txt";
     cmdline_t cmd;
-    int saved_stdout;
     FILE * cap_fh;
-    char buf[ 256 ];
+    FILE * saved_stream = solog_config.stream;
+    solog_level_t saved_level = solog_config.level;
+    char buf[ 512 ];
     size_t nread;
 
     ctx_init();
@@ -72,34 +72,30 @@ TEST test_execute_dryrun( void )
     cmdline_init( &cmd );
 
     push_str( &cmd.env, "FOO=bar" );
+    push_str( &cmd.env, "MSG=hello world" );
     push_str( &cmd.args, "nonexistent-command-should-not-run-99999" );
     push_str( &cmd.args, "arg with space" );
 
-    fflush( stdout );
-    saved_stdout = dup( STDOUT_FILENO );
-    ASSERT( saved_stdout >= 0 );
-    cap_fh = fopen( out_file, "w" );
+    cap_fh = tmpfile();
     ASSERT( cap_fh != NULL );
-    dup2( fileno( cap_fh ), STDOUT_FILENO );
-    fclose( cap_fh );
+    solog_config.stream = cap_fh;
+    solog_config.level = SOLOG_LVL_INFO;
 
     ASSERT_EQ( 0, execute_cmdline( &cmd ) );
 
-    fflush( stdout );
-    dup2( saved_stdout, STDOUT_FILENO );
-    close( saved_stdout );
+    solog_config.stream = saved_stream;
+    solog_config.level = saved_level;
 
-    cap_fh = fopen( out_file, "r" );
-    ASSERT( cap_fh != NULL );
+    rewind( cap_fh );
     nread = fread( buf, 1, sizeof( buf ) - 1, cap_fh );
     buf[ nread ] = '\0';
     fclose( cap_fh );
-    remove( out_file );
-
-    ASSERT_STR_EQ( "[dryrun] FOO=bar nonexistent-command-should-not-run-99999 \"arg with space\"\n", buf );
 
     cmdline_cleanup( &cmd );
     ctx_cleanup();
+
+    ASSERT( strstr( buf, "[dryrun] FOO=bar MSG=\"hello world\" nonexistent-command-should-not-run-99999 \"arg with space\"" ) != NULL );
+
     PASS();
 }
 

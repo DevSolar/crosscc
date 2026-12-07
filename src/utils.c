@@ -491,17 +491,48 @@ int foreach( char const * list, char const * delims, bool (*callback)( string *,
             {
                 string token;
                 bool cb_result;
+                char quote = '\0';
 
-                /* unquoted, loop till next delimiter */
-                span.end = span.begin + 1;
+                /* unquoted start (supporting mid-token quotes), loop till next delimiter */
+                init( &token );
+                span.end = span.begin;
 
-                while ( *span.end && strchr( delims, *span.end ) == NULL )
+                while ( *span.end )
                 {
+                    if ( quote != '\0' )
+                    {
+                        if ( *span.end == quote )
+                        {
+                            quote = '\0';
+                        }
+                        else
+                        {
+                            push( &token, *span.end );
+                        }
+                    }
+                    else if ( *span.end == '\'' || *span.end == '"' )
+                    {
+                        quote = *span.end;
+                    }
+                    else if ( strchr( delims, *span.end ) != NULL )
+                    {
+                        break;
+                    }
+                    else
+                    {
+                        push( &token, *span.end );
+                    }
+
                     ++span.end;
                 }
 
-                init( &token );
-                push_n( &token, span.begin, (size_t)( span.end - span.begin ) );
+                if ( quote != '\0' )
+                {
+                    SOLOG( ERR, "Unmatched quotes in foreach(), token '%s'", first( &token ) );
+                    cleanup( &token );
+                    return -1;
+                }
+
                 span.begin = span.end;
                 SOLOG( TRACE, "foreach parsed token '%s'", first( &token ) );
                 cb_result = callback( &token, userdata );
@@ -524,6 +555,30 @@ int foreach( char const * list, char const * delims, bool (*callback)( string *,
     SOLOG( TRACE, "foreach() -> %d tokens processed", count );
     return count;
 }
+
+#ifdef _WIN32
+static bool file_readable_exe( string * path )
+{
+    if ( file_readable( first( path ) ) )
+    {
+        return true;
+    }
+
+    if ( size( path ) < 4 || stricmp( first( path ) + size( path ) - 4, ".exe" ) != 0 )
+    {
+        push_fmt( path, ".exe" );
+
+        if ( file_readable( first( path ) ) )
+        {
+            return true;
+        }
+
+        erase_n( path, size( path ) - 4, 4 );
+    }
+
+    return false;
+}
+#endif
 
 /* Context structure for foreach callback in find_first */
 typedef struct
@@ -566,7 +621,11 @@ static bool find_first_cb( string * dir_token, void * udata )
     SOLOG( TRACE, "find_first_cb testing path: \"%s\"", first( &path ) );
 
     /* Test */
+#ifdef _WIN32
+    if ( file_readable_exe( &path ) )
+#else
     if ( file_readable( first( &path ) ) )
+#endif
     {
         SOLOG( DEBUG, "find_first_cb matched readable file: \"%s\"", first( &path ) );
         push_fmt( ctx->result, first( &path ) );
@@ -627,12 +686,30 @@ string find_first( vec( candidate_t ) candidates )
             SOLOG( DEBUG, "find_first checking verbatim path '%s'", candidate->path );
 
             /* No environment variable: Check candidate->path directly. */
+#ifdef _WIN32
+            {
+                string path;
+                init( &path );
+                push_fmt( &path, candidate->path );
+
+                if ( file_readable_exe( &path ) )
+                {
+                    SOLOG( DEBUG, "find_first verbatim path matched: \"%s\"", first( &path ) );
+                    push_fmt( &result, first( &path ) );
+                    cleanup( &path );
+                    break;
+                }
+
+                cleanup( &path );
+            }
+#else
             if ( file_readable( candidate->path ) )
             {
                 SOLOG( DEBUG, "find_first verbatim path matched: \"%s\"", candidate->path );
                 push_fmt( &result, candidate->path );
                 break;
             }
+#endif
         }
         else
         {

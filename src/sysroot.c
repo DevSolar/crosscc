@@ -189,6 +189,8 @@ static void append_archive_basename( string * path, string * basename )
 
 void sysroot_archive_download( sysroot_archive_t * archive )
 {
+    string url;
+    string dest;
     string command;
 
     if ( ! archive )
@@ -196,44 +198,56 @@ void sysroot_archive_download( sysroot_archive_t * archive )
         return;
     }
 
-    command = get_setting_expanded( "sysroot", "download", first( &archive->path ), first( &archive->basename ) );
+    init( &dest );
+    init( &command );
+    url = get_setting_expanded( "sysroot", "url" );
 
-    if ( size( &command ) == 0 )
+    if ( size( &url ) == 0 )
     {
-        string url = get_setting_expanded( "sysroot", "url" );
-        string dest;
-        init( &dest );
-        push_fmt( &dest, first( &archive->path ) );
-        append_archive_basename( &dest, &archive->basename );
-        cleanup( &command );
-        command = get_setting_expanded( "settings", "download", first( &url ), first( &dest ) );
-        cleanup( &dest );
-        cleanup( &url );
+        SOLOG( ERR, "sysroot.url is not configured" );
+        goto fail;
     }
 
+    push_fmt( &dest, first( &archive->path ) );
+    append_archive_basename( &dest, &archive->basename );
+    command = get_setting_expanded( "settings", "download", first( &url ), first( &dest ) );
+
     if ( size( &command ) == 0 )
     {
-        SOLOG( ERR, "Empty sysroot.download / settings.download command" );
-        cleanup( &command );
+        SOLOG( ERR, "Empty settings.download command" );
         goto fail;
     }
 
     if ( g_ctx.dryrun )
     {
+        if ( ! dir_readable( first( &archive->path ) ) )
+        {
+            SOLOG( INFO, "[dryrun] mkdir -p '%s'", first( &archive->path ) );
+        }
+
         SOLOG( INFO, "[dryrun] %s", first( &command ) );
         cleanup( &command );
+        cleanup( &dest );
+        cleanup( &url );
         append_archive_basename( &archive->path, &archive->basename );
         return;
+    }
+
+    if ( mkdir_p( first( &archive->path ), 0755 ) != 0 )
+    {
+        SOLOG( ERR, "Failed to create cache directory '%s'", first( &archive->path ) );
+        goto fail;
     }
 
     if ( ! run_sysroot_command( "download", &command ) )
     {
         SOLOG( ERR, "Download of sysroot archive '%s' failed", first( &archive->basename ) );
-        cleanup( &command );
         goto fail;
     }
 
     cleanup( &command );
+    cleanup( &dest );
+    cleanup( &url );
 
     sysroot_archive_cleanup( archive );
     *archive = sysroot_cache_file();
@@ -241,12 +255,16 @@ void sysroot_archive_download( sysroot_archive_t * archive )
     if ( size( &archive->basename ) > 0 )
     {
         SOLOG( ERR, "Attempted download of sysroot archive '%s' but file does not exist", first( &archive->basename ) );
-        goto fail;
+        goto fail_cleanup_archive;
     }
 
     return;
 
 fail:
+    cleanup( &command );
+    cleanup( &dest );
+    cleanup( &url );
+fail_cleanup_archive:
     sysroot_archive_cleanup( archive );
     exit( EXIT_FAILURE );
 }

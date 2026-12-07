@@ -56,7 +56,7 @@ int main( int argc, char * argv[] )
                 solog_config.level = SOLOG_LVL_ERR;
                 break;
             case 1:
-                solog_config.level = SOLOG_LVL_WARN;
+                solog_config.level = g_ctx.dryrun ? SOLOG_LVL_INFO : SOLOG_LVL_WARN;
                 break;
             default:
                 solog_config.level = SOLOG_LVL_INFO;
