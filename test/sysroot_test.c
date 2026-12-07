@@ -444,6 +444,12 @@ TEST test_provision_sysroot_errors( void )
     ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
     ctx_cleanup();
 
+    /* Recreate cached archive for subsequent error-path tests */
+    fh = fopen( archive_file, "wb" );
+    ASSERT( fh != NULL );
+    ASSERT_EQ( 3, fwrite( "abc", 1, 3, fh ) );
+    fclose( fh );
+
     /* Missing sysroot.base -> EXIT_FAILURE */
     ctx_init();
     set_setting( "settings.cache", cache_dir );
@@ -529,6 +535,103 @@ TEST test_provision_sysroot_download_creates_cache_dir( void )
     PASS();
 }
 
+TEST test_provision_sysroot_corrupt_cache_recovery( void )
+{
+    char const * cache_dir = "test_provision_corrupt_cache_tmp";
+    char const * archive_file = "test_provision_corrupt_cache_tmp/sysroot.tar.xz";
+    char const * dl_log = "test_provision_corrupt_dl_tmp.log";
+    char const * base_dir = "test_provision_corrupt_base_tmp";
+    char const * sub_dir = "test_provision_corrupt_base_tmp/sub";
+    char const * abc_sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    FILE * fh;
+    char buf[16];
+    size_t n;
+
+    rmdir( sub_dir );
+    rmdir( base_dir );
+    remove( archive_file );
+    remove( dl_log );
+    rmdir( cache_dir );
+
+    /* 1. Corrupt cached archive is removed and re-downloaded -> succeeds */
+    ASSERT_EQ( 0, mkdir( cache_dir, 0755 ) );
+    fh = fopen( archive_file, "wb" );
+    ASSERT( fh != NULL );
+    ASSERT_EQ( 7, fwrite( "corrupt", 1, 7, fh ) );
+    fclose( fh );
+
+    ctx_init();
+    set_setting( "settings.cache", cache_dir );
+    set_setting( "settings.download", "printf 'abc' > '{ARG:2}'" );
+    set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
+    set_setting( "sysroot.checksum", abc_sha256 );
+    set_setting( "sysroot.base", base_dir );
+    set_setting( "sysroot.dir", "{sysroot.base}/sub" );
+    set_setting( "sysroot.unpack", "test -f '{ARG:1}' && mkdir -p '{ARG:2}/sub'" );
+
+    provision_sysroot();
+
+    ASSERT_EQ( true, sysroot_exists() );
+    ASSERT_EQ( true, sysroot_verify_checksum( archive_file, abc_sha256 ) );
+
+    ctx_cleanup();
+    rmdir( sub_dir );
+    rmdir( base_dir );
+
+    /* 2. Corrupt cached archive re-downloads once; if still corrupt, aborts */
+    fh = fopen( archive_file, "wb" );
+    ASSERT( fh != NULL );
+    ASSERT_EQ( 7, fwrite( "corrupt", 1, 7, fh ) );
+    fclose( fh );
+
+    ctx_init();
+    set_setting( "settings.cache", cache_dir );
+    set_setting( "settings.download", "printf '1' >> 'test_provision_corrupt_dl_tmp.log' && printf 'bad' > '{ARG:2}'" );
+    set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
+    set_setting( "sysroot.checksum", abc_sha256 );
+    set_setting( "sysroot.base", base_dir );
+    set_setting( "sysroot.dir", "{sysroot.base}/sub" );
+    set_setting( "sysroot.unpack", "mkdir -p '{ARG:2}/sub'" );
+
+    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
+    ASSERT_EQ( false, dir_readable( sub_dir ) );
+
+    fh = fopen( dl_log, "rb" );
+    ASSERT( fh != NULL );
+    n = fread( buf, 1, sizeof( buf ), fh );
+    fclose( fh );
+    ASSERT_EQ( (size_t)1, n );
+
+    ctx_cleanup();
+    remove( dl_log );
+    remove( archive_file );
+
+    /* 3. Freshly downloaded archive with bad checksum aborts without retrying */
+    ctx_init();
+    set_setting( "settings.cache", cache_dir );
+    set_setting( "settings.download", "printf '1' >> 'test_provision_corrupt_dl_tmp.log' && printf 'bad' > '{ARG:2}'" );
+    set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
+    set_setting( "sysroot.checksum", abc_sha256 );
+    set_setting( "sysroot.base", base_dir );
+    set_setting( "sysroot.dir", "{sysroot.base}/sub" );
+    set_setting( "sysroot.unpack", "mkdir -p '{ARG:2}/sub'" );
+
+    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
+
+    fh = fopen( dl_log, "rb" );
+    ASSERT( fh != NULL );
+    n = fread( buf, 1, sizeof( buf ), fh );
+    fclose( fh );
+    ASSERT_EQ( (size_t)1, n );
+
+    ctx_cleanup();
+    remove( dl_log );
+    remove( archive_file );
+    rmdir( cache_dir );
+
+    PASS();
+}
+
 SUITE( sysroot_suite )
 {
     RUN_TEST( test_sysroot_exists );
@@ -539,5 +642,6 @@ SUITE( sysroot_suite )
     RUN_TEST( test_provision_sysroot_dryrun );
     RUN_TEST( test_provision_sysroot_unpack_and_setup );
     RUN_TEST( test_provision_sysroot_download_creates_cache_dir );
+    RUN_TEST( test_provision_sysroot_corrupt_cache_recovery );
     RUN_TEST( test_provision_sysroot_errors );
 }

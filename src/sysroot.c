@@ -276,6 +276,7 @@ void provision_sysroot( void )
     string base;
     string dir;
     string command;
+    bool was_cached;
     bool skip_checksum;
     bool checksum_ok;
 
@@ -305,9 +306,10 @@ void provision_sysroot( void )
         goto fail;
     }
 
-    skip_checksum = g_ctx.dryrun && ( size( &archive.basename ) > 0 );
+    was_cached = ( size( &archive.basename ) == 0 );
+    skip_checksum = g_ctx.dryrun && ! was_cached;
 
-    if ( size( &archive.basename ) > 0 )
+    if ( ! was_cached )
     {
         sysroot_archive_download( &archive );
     }
@@ -320,20 +322,49 @@ void provision_sysroot( void )
         {
             SOLOG( INFO, "[dryrun] verify sha256 '%s' == %s", first( &archive.path ), first( &checksum_expected ) );
         }
-
-        cleanup( &checksum_expected );
     }
     else
     {
         checksum_ok = sysroot_verify_checksum( first( &archive.path ), first( &checksum_expected ) );
-        cleanup( &checksum_expected );
+
+        if ( ! checksum_ok && was_cached && ! g_ctx.dryrun )
+        {
+            SOLOG( WARN, "Checksum error in cached '%s', removing and re-downloading", first( &archive.path ) );
+
+            if ( remove( first( &archive.path ) ) != 0 )
+            {
+                SOLOG( ERR, "Failed to remove corrupt archive '%s'", first( &archive.path ) );
+                cleanup( &checksum_expected );
+                goto fail;
+            }
+
+            sysroot_archive_cleanup( &archive );
+            archive = sysroot_cache_file();
+
+            if ( size( &archive.path ) == 0 )
+            {
+                SOLOG( ERR, "Could not resolve sysroot archive path (check sysroot.url and settings.cache)" );
+                cleanup( &checksum_expected );
+                goto fail;
+            }
+
+            if ( size( &archive.basename ) > 0 )
+            {
+                sysroot_archive_download( &archive );
+            }
+
+            checksum_ok = sysroot_verify_checksum( first( &archive.path ), first( &checksum_expected ) );
+        }
 
         if ( ! checksum_ok )
         {
             SOLOG( ERR, "Checksum error in '%s', sysroot provision denied", first( &archive.path ) );
+            cleanup( &checksum_expected );
             goto fail;
         }
     }
+
+    cleanup( &checksum_expected );
 
     base = get_setting_expanded( "sysroot", "base" );
 
