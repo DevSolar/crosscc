@@ -225,7 +225,7 @@ TEST test_expand_recursive_and_cyclic( void )
 
     ctx_init();
     insert_setting( "sysroot.base", "/opt/{sysroot.arch}" );
-    insert_setting( "sysroot.arch", "{ARGS:1}" );
+    insert_setting( "sysroot.arch", "{ARG:1}" );
     insert_setting( "sysroot.dir", "{sysroot.base}/sub" );
 
     init( &input );

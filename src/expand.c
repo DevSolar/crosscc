@@ -15,7 +15,6 @@ void expand_default( string * input, strspan_t * span );
 void replace_span( string * input, strspan_t * span, char const * rep, size_t rep_len );
 
 #define MACRO_TYPES(X)        \
-    X( STR_ARGS, "ARGS:" )    \
     X( STR_ARG, "ARG:" )      \
     X( STR_ENV, "ENV:" )      \
     X( STR_LATEST, "LATEST" )
@@ -127,7 +126,6 @@ int vexpand( string * input, va_list ap )
                     expand_env( input, &span );
                     ++replacements;
                     break;
-                case STR_ARGS:
                 case STR_ARG:
                 {
                     va_list ap_copy;
@@ -200,16 +198,11 @@ void replace_span( string * input, strspan_t * span, char const * rep, size_t re
 void expand_args( string * input, strspan_t * span, va_list ap )
 {
     char const * val = NULL;
-    size_t prefix_len = macro_type_map[ STR_ARGS ].len;
+    size_t const prefix_len = macro_type_map[ STR_ARG ].len;
 
     if ( ! input || ! span || ! span->begin || ! span->end || span->begin >= span->end )
     {
         return;
-    }
-
-    if ( strncmp( span->begin + 1, macro_type_map[ STR_ARG ].prefix, macro_type_map[ STR_ARG ].len ) == 0 )
-    {
-        prefix_len = macro_type_map[ STR_ARG ].len;
     }
 
     if ( span->end > span->begin + 1 + prefix_len + 1 )
@@ -226,7 +219,7 @@ void expand_args( string * input, strspan_t * span, va_list ap )
                 val = va_arg( ap, char const * );
             }
 
-            SOLOG( TRACE, "Expanded {ARGS:%ld} -> '%s'", arg_num, val ? val : "(null)" );
+            SOLOG( TRACE, "Expanded {ARG:%ld} -> '%s'", arg_num, val ? val : "(null)" );
         }
     }
 
