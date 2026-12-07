@@ -16,6 +16,8 @@ void cmdline_init( cmdline_t * cmd )
 
     init( &cmd->args );
     init( &cmd->env );
+    init( &cmd->bg_args );
+    init( &cmd->bg_env );
 }
 
 void cmdline_cleanup( cmdline_t * cmd )
@@ -27,6 +29,8 @@ void cmdline_cleanup( cmdline_t * cmd )
 
     cleanup( &cmd->args );
     cleanup( &cmd->env );
+    cleanup( &cmd->bg_args );
+    cleanup( &cmd->bg_env );
 }
 
 static bool is_truthy( char const * val )
@@ -272,7 +276,11 @@ void build_cmdline( cmdline_t * cmd )
 
         if ( stricmp( build, "debug" ) == 0 )
         {
-            append_mode_flags( cmd, &cmd->args, supermode, mode, "debug" );
+            /* [runner].debug is reserved for mode=debugger, not mode=runner */
+            if ( strcmp( mode, "runner" ) != 0 )
+            {
+                append_mode_flags( cmd, &cmd->args, supermode, mode, "debug" );
+            }
         }
         else if ( stricmp( build, "release" ) == 0 )
         {
@@ -384,4 +392,50 @@ void build_cmdline( cmdline_t * cmd )
     }
 
     append_mode_flags( cmd, &cmd->env, supermode, mode, "env" );
+
+    /* 13. Background runner for mode=debugger when [runner].debug is configured */
+    if ( strcmp( mode, "debugger" ) == 0 )
+    {
+        string runner_debug = get_setting_expanded( "runner", "debug" );
+
+        if ( size( &runner_debug ) > 0 )
+        {
+            string runner_bin = resolve_binary( "runner" );
+
+            if ( size( &runner_bin ) == 0 )
+            {
+                SOLOG( ERR, "[runner].binary is not configured" );
+                cleanup( &runner_bin );
+                cleanup( &runner_debug );
+                cmdline_cleanup( cmd );
+                exit( EXIT_FAILURE );
+            }
+
+            push( &cmd->bg_args, runner_bin );
+            append_flags( cmd, &cmd->bg_args, "runner", "flags" );
+
+            if ( foreach( first( &runner_debug ), " \t", collect_token_cb, &cmd->bg_args ) < 0 )
+            {
+                SOLOG( ERR, "Failed to parse [runner].debug: '%s'", first( &runner_debug ) );
+                cleanup( &runner_debug );
+                cmdline_cleanup( cmd );
+                exit( EXIT_FAILURE );
+            }
+
+            for ( size_t i = 0; i < size( &g_ctx.passthrough ); ++i )
+            {
+                string * arg = get( &g_ctx.passthrough, i );
+                string copy;
+                init( &copy );
+                push_fmt( &copy, first( arg ) );
+                push( &cmd->bg_args, copy );
+            }
+
+            append_flags( cmd, &cmd->bg_args, "runner", "post_flags" );
+            append_flags( cmd, &cmd->bg_env, "sysroot", "env" );
+            append_flags( cmd, &cmd->bg_env, "runner", "env" );
+        }
+
+        cleanup( &runner_debug );
+    }
 }

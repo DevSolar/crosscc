@@ -7,6 +7,8 @@ typedef struct
 {
     vec( string ) args;
     vec( string ) env;
+    vec( string ) bg_args;
+    vec( string ) bg_env;
 } cmdline_t;
 
 void cmdline_init( cmdline_t * cmd );

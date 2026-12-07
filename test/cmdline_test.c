@@ -26,6 +26,18 @@ static char const * arg_at( cmdline_t * cmd, size_t idx )
     return first( s );
 }
 
+static char const * bg_arg_at( cmdline_t * cmd, size_t idx )
+{
+    string * s = get( &cmd->bg_args, idx );
+    return first( s );
+}
+
+static char const * bg_env_at( cmdline_t * cmd, size_t idx )
+{
+    string * s = get( &cmd->bg_env, idx );
+    return first( s );
+}
+
 static char const * env_at( cmdline_t * cmd, size_t idx )
 {
     string * s = get( &cmd->env, idx );
@@ -176,13 +188,76 @@ TEST test_cmdline_runner_mode( void )
 
     build_cmdline( &cmd );
 
-    ASSERT_EQ( 6, size( &cmd.args ) );
+    /* [runner].debug is reserved for mode=debugger, not mode=runner */
+    ASSERT_EQ( 4, size( &cmd.args ) );
     ASSERT_STR_EQ( "qemu-aarch64", arg_at( &cmd, 0 ) );
     ASSERT_STR_EQ( "-cpu", arg_at( &cmd, 1 ) );
     ASSERT_STR_EQ( "max", arg_at( &cmd, 2 ) );
-    ASSERT_STR_EQ( "-g", arg_at( &cmd, 3 ) );
-    ASSERT_STR_EQ( "1234", arg_at( &cmd, 4 ) );
-    ASSERT_STR_EQ( "my_app", arg_at( &cmd, 5 ) );
+    ASSERT_STR_EQ( "my_app", arg_at( &cmd, 3 ) );
+    ASSERT_EQ( 0, size( &cmd.bg_args ) );
+
+    cmdline_cleanup( &cmd );
+    ctx_cleanup();
+    PASS();
+}
+
+TEST test_cmdline_debugger_with_runner_debug( void )
+{
+    cmdline_t cmd;
+
+    /* With [runner].debug set, mode=debugger populates bg_args/bg_env */
+    ctx_init();
+    cmdline_init( &cmd );
+
+    push_fmt( &g_ctx.mode, "debugger" );
+    set_setting( "sysroot.env", "SYS_VAR=1" );
+    set_setting( "runner.binary", "qemu-aarch64" );
+    set_setting( "runner.flags", "-cpu max" );
+    set_setting( "runner.debug", "-g 1234" );
+    set_setting( "runner.env", "QEMU_LD_PREFIX=/sysroot" );
+    set_setting( "debugger.binary", "gdb-multiarch" );
+    set_setting( "debugger.flags", "-ex \"target remote :1234\"" );
+    set_setting( "debugger.env", "GDB_VAR=2" );
+    push_passthrough( "my_app" );
+
+    build_cmdline( &cmd );
+
+    ASSERT_EQ( 4, size( &cmd.args ) );
+    ASSERT_STR_EQ( "gdb-multiarch", arg_at( &cmd, 0 ) );
+    ASSERT_STR_EQ( "-ex", arg_at( &cmd, 1 ) );
+    ASSERT_STR_EQ( "target remote :1234", arg_at( &cmd, 2 ) );
+    ASSERT_STR_EQ( "my_app", arg_at( &cmd, 3 ) );
+    ASSERT_EQ( 2, size( &cmd.env ) );
+    ASSERT_STR_EQ( "SYS_VAR=1", env_at( &cmd, 0 ) );
+    ASSERT_STR_EQ( "GDB_VAR=2", env_at( &cmd, 1 ) );
+
+    ASSERT_EQ( 6, size( &cmd.bg_args ) );
+    ASSERT_STR_EQ( "qemu-aarch64", bg_arg_at( &cmd, 0 ) );
+    ASSERT_STR_EQ( "-cpu", bg_arg_at( &cmd, 1 ) );
+    ASSERT_STR_EQ( "max", bg_arg_at( &cmd, 2 ) );
+    ASSERT_STR_EQ( "-g", bg_arg_at( &cmd, 3 ) );
+    ASSERT_STR_EQ( "1234", bg_arg_at( &cmd, 4 ) );
+    ASSERT_STR_EQ( "my_app", bg_arg_at( &cmd, 5 ) );
+    ASSERT_EQ( 2, size( &cmd.bg_env ) );
+    ASSERT_STR_EQ( "SYS_VAR=1", bg_env_at( &cmd, 0 ) );
+    ASSERT_STR_EQ( "QEMU_LD_PREFIX=/sysroot", bg_env_at( &cmd, 1 ) );
+
+    cmdline_cleanup( &cmd );
+    ctx_cleanup();
+
+    /* Without [runner].debug, mode=debugger does not populate bg_args */
+    ctx_init();
+    cmdline_init( &cmd );
+
+    push_fmt( &g_ctx.mode, "debugger" );
+    set_setting( "runner.binary", "qemu-aarch64" );
+    set_setting( "debugger.binary", "gdb-multiarch" );
+    push_passthrough( "my_app" );
+
+    build_cmdline( &cmd );
+
+    ASSERT_EQ( 2, size( &cmd.args ) );
+    ASSERT_EQ( 0, size( &cmd.bg_args ) );
 
     cmdline_cleanup( &cmd );
     ctx_cleanup();
@@ -327,6 +402,7 @@ SUITE( cmdline_suite )
     RUN_TEST( test_cmdline_binary_resolution );
     RUN_TEST( test_cmdline_runner_prepended );
     RUN_TEST( test_cmdline_runner_mode );
+    RUN_TEST( test_cmdline_debugger_with_runner_debug );
     RUN_TEST( test_cmdline_link_override );
     RUN_TEST( test_cmdline_invalid_options_and_default_opt );
     RUN_TEST( test_cmdline_repo_aarch64_ini );
