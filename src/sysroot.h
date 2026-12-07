@@ -35,12 +35,13 @@ bool sysroot_verify_checksum( char const * archive, char const * expected );
  */
 void sysroot_archive_download( sysroot_archive_t * archive );
 
-/* Ensures the target sysroot is provisioned. If sysroot_exists() is
- * false, downloads the archive (if not already cached), verifies
- * sysroot.checksum (if set), unpacks into sysroot.base via
- * sysroot.unpack, and runs sysroot.setup (if set). Respects
- * g_ctx.dryrun by logging actions without filesystem side effects.
- * Exits with EXIT_FAILURE on unrecoverable errors.
+/* Ensures the target sysroot is provisioned. If sysroot.dir is unset
+ * or empty, skips provisioning cleanly (e.g. for host/system targets).
+ * Otherwise, if sysroot_exists() is false, downloads the archive (if
+ * not already cached), verifies sysroot.checksum (if set), unpacks
+ * into sysroot.base via sysroot.unpack, and runs sysroot.setup (if set).
+ * Respects g_ctx.dryrun by logging actions without filesystem side
+ * effects. Exits with EXIT_FAILURE on unrecoverable errors.
  */
 void provision_sysroot( void );
 

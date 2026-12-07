@@ -21,7 +21,12 @@ static void set_setting( char const * key_str, char const * val_str )
     init( &k );
     init( &v );
     push_fmt( &k, key_str );
-    push_fmt( &v, val_str );
+
+    if ( val_str && *val_str )
+    {
+        push_fmt( &v, val_str );
+    }
+
     insert( &g_ctx.settings, k, v );
 }
 
@@ -241,6 +246,44 @@ static int run_provision_expect_exit( void )
     return -1;
 }
 
+TEST test_provision_sysroot_unset_or_empty_dir( void )
+{
+    char const * base_dir = "test_provision_optional_base_tmp";
+
+    rmdir( base_dir );
+
+    /* Completely unset sysroot.dir skips provisioning without needing url/cache */
+    ctx_init();
+    set_setting( "sysroot.base", base_dir );
+    set_setting( "settings.download", "false" );
+    set_setting( "sysroot.unpack", "false" );
+    provision_sysroot();
+    ASSERT_EQ( false, dir_readable( base_dir ) );
+    ctx_cleanup();
+
+    /* Empty sysroot.dir (e.g. 'dir =' in .ini or expansion to empty) also skips */
+    ctx_init();
+    set_setting( "sysroot.base", base_dir );
+    set_setting( "sysroot.dir", "" );
+    set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
+    set_setting( "settings.download", "false" );
+    set_setting( "sysroot.unpack", "false" );
+    provision_sysroot();
+    ASSERT_EQ( false, dir_readable( base_dir ) );
+    ctx_cleanup();
+
+    /* Expansion to empty string also skips cleanly (including under dryrun) */
+    ctx_init();
+    g_ctx.dryrun = true;
+    set_setting( "sysroot.base", base_dir );
+    set_setting( "sysroot.dir", "{unset.var}" );
+    provision_sysroot();
+    ASSERT_EQ( false, dir_readable( base_dir ) );
+    ctx_cleanup();
+
+    PASS();
+}
+
 TEST test_provision_sysroot_already_exists( void )
 {
     char const * existing_dir = "test_provision_exists_tmp";
@@ -380,8 +423,9 @@ TEST test_provision_sysroot_errors( void )
     remove( archive_file );
     rmdir( cache_dir );
 
-    /* Missing sysroot.url and settings.cache -> EXIT_FAILURE */
+    /* Missing sysroot.url and settings.cache (when sysroot.dir is set) -> EXIT_FAILURE */
     ctx_init();
+    set_setting( "sysroot.dir", sub_dir );
     ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
     ctx_cleanup();
 
@@ -395,6 +439,7 @@ TEST test_provision_sysroot_errors( void )
     ctx_init();
     set_setting( "settings.cache", cache_dir );
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
+    set_setting( "sysroot.dir", sub_dir );
     set_setting( "sysroot.checksum", "0000000000000000000000000000000000000000000000000000000000000000" );
     ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
     ctx_cleanup();
@@ -404,14 +449,6 @@ TEST test_provision_sysroot_errors( void )
     set_setting( "settings.cache", cache_dir );
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
     set_setting( "sysroot.dir", sub_dir );
-    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
-    ctx_cleanup();
-
-    /* Missing sysroot.dir -> EXIT_FAILURE */
-    ctx_init();
-    set_setting( "settings.cache", cache_dir );
-    set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
-    set_setting( "sysroot.base", base_dir );
     ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
     ctx_cleanup();
 
@@ -497,6 +534,7 @@ SUITE( sysroot_suite )
     RUN_TEST( test_sysroot_exists );
     RUN_TEST( test_sysroot_cache_file );
     RUN_TEST( test_sysroot_verify_checksum );
+    RUN_TEST( test_provision_sysroot_unset_or_empty_dir );
     RUN_TEST( test_provision_sysroot_already_exists );
     RUN_TEST( test_provision_sysroot_dryrun );
     RUN_TEST( test_provision_sysroot_unpack_and_setup );

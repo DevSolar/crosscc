@@ -279,13 +279,22 @@ void provision_sysroot( void )
     bool skip_checksum;
     bool checksum_ok;
 
-    if ( sysroot_exists() )
+    dir = get_setting_expanded( "sysroot", "dir" );
+
+    if ( size( &dir ) == 0 )
     {
+        SOLOG( DEBUG, "sysroot.dir is not configured, skipping sysroot provisioning" );
+        cleanup( &dir );
+        return;
+    }
+
+    if ( dir_readable( first( &dir ) ) )
+    {
+        cleanup( &dir );
         return;
     }
 
     init( &base );
-    init( &dir );
     init( &command );
 
     archive = sysroot_cache_file();
@@ -331,14 +340,6 @@ void provision_sysroot( void )
     if ( size( &base ) == 0 )
     {
         SOLOG( ERR, "sysroot.base is not configured" );
-        goto fail;
-    }
-
-    dir = get_setting_expanded( "sysroot", "dir" );
-
-    if ( size( &dir ) == 0 )
-    {
-        SOLOG( ERR, "sysroot.dir is not configured" );
         goto fail;
     }
 
