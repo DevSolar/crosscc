@@ -10,6 +10,9 @@
 /src/cmdline.d
 /src/cmdline.o
 /src/cmdline.json
+/src/command.d
+/src/command.o
+/src/command.json
 /src/config.d
 /src/config.o
 /src/config.json
@@ -40,6 +43,9 @@
 /test/cmdline_test.d
 /test/cmdline_test.o
 /test/cmdline_test.json
+/test/command_test.d
+/test/command_test.o
+/test/command_test.json
 /test/config_test.d
 /test/config_test.o
 /test/config_test.json

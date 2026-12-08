@@ -147,7 +147,7 @@ TEST test_cmdline_runner_prepended( void )
     cmdline_init( &cmd );
 
     push_fmt( &g_ctx.mode, "debugger" );
-    set_setting( "runner.binary", "qemu-aarch64" );
+    set_setting( "runner.binary", "mock-qemu-aarch64" );
     set_setting( "runner.flags", "-cpu max" );
     set_setting( "runner.env", "QEMU_LD_PREFIX=/sysroot" );
     set_setting( "debugger.runner", "true" );
@@ -158,7 +158,7 @@ TEST test_cmdline_runner_prepended( void )
     build_cmdline( &cmd );
 
     ASSERT_EQ( 6, size( &cmd.args ) );
-    ASSERT_STR_EQ( "qemu-aarch64", arg_at( &cmd, 0 ) );
+    ASSERT_STR_EQ( "mock-qemu-aarch64", arg_at( &cmd, 0 ) );
     ASSERT_STR_EQ( "-cpu", arg_at( &cmd, 1 ) );
     ASSERT_STR_EQ( "max", arg_at( &cmd, 2 ) );
     ASSERT_STR_EQ( "gdb-multiarch", arg_at( &cmd, 3 ) );
@@ -181,7 +181,7 @@ TEST test_cmdline_runner_mode( void )
 
     push_fmt( &g_ctx.mode, "runner" );
     push_fmt( &g_ctx.build, "debug" );
-    set_setting( "runner.binary", "qemu-aarch64" );
+    set_setting( "runner.binary", "mock-qemu-aarch64" );
     set_setting( "runner.flags", "-cpu max" );
     set_setting( "runner.debug", "-g 1234" );
     push_passthrough( "my_app" );
@@ -190,7 +190,7 @@ TEST test_cmdline_runner_mode( void )
 
     /* [runner].debug is reserved for mode=debugger, not mode=runner */
     ASSERT_EQ( 4, size( &cmd.args ) );
-    ASSERT_STR_EQ( "qemu-aarch64", arg_at( &cmd, 0 ) );
+    ASSERT_STR_EQ( "mock-qemu-aarch64", arg_at( &cmd, 0 ) );
     ASSERT_STR_EQ( "-cpu", arg_at( &cmd, 1 ) );
     ASSERT_STR_EQ( "max", arg_at( &cmd, 2 ) );
     ASSERT_STR_EQ( "my_app", arg_at( &cmd, 3 ) );
@@ -211,7 +211,7 @@ TEST test_cmdline_debugger_with_runner_debug( void )
 
     push_fmt( &g_ctx.mode, "debugger" );
     set_setting( "sysroot.env", "SYS_VAR=1" );
-    set_setting( "runner.binary", "qemu-aarch64" );
+    set_setting( "runner.binary", "mock-qemu-aarch64" );
     set_setting( "runner.flags", "-cpu max" );
     set_setting( "runner.debug", "-g 1234" );
     set_setting( "runner.env", "QEMU_LD_PREFIX=/sysroot" );
@@ -232,7 +232,7 @@ TEST test_cmdline_debugger_with_runner_debug( void )
     ASSERT_STR_EQ( "GDB_VAR=2", env_at( &cmd, 1 ) );
 
     ASSERT_EQ( 6, size( &cmd.bg_args ) );
-    ASSERT_STR_EQ( "qemu-aarch64", bg_arg_at( &cmd, 0 ) );
+    ASSERT_STR_EQ( "mock-qemu-aarch64", bg_arg_at( &cmd, 0 ) );
     ASSERT_STR_EQ( "-cpu", bg_arg_at( &cmd, 1 ) );
     ASSERT_STR_EQ( "max", bg_arg_at( &cmd, 2 ) );
     ASSERT_STR_EQ( "-g", bg_arg_at( &cmd, 3 ) );
@@ -250,7 +250,7 @@ TEST test_cmdline_debugger_with_runner_debug( void )
     cmdline_init( &cmd );
 
     push_fmt( &g_ctx.mode, "debugger" );
-    set_setting( "runner.binary", "qemu-aarch64" );
+    set_setting( "runner.binary", "mock-qemu-aarch64" );
     set_setting( "debugger.binary", "gdb-multiarch" );
     push_passthrough( "my_app" );
 
