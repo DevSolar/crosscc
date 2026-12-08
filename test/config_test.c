@@ -431,8 +431,12 @@ TEST test_list_repo_targets( void )
     nread = fread( buf, 1, sizeof( buf ) - 1, cap_fh );
     buf[ nread ] = '\0';
     fclose( cap_fh );
-
-    ASSERT_STR_EQ( "aarch64  Linux ARM 64-bit (Little Endian)\n", buf );
+    
+    ASSERT_STR_EQ(
+        "aarch64  Linux ARM 64-bit (Little Endian)\n"
+        "host     Host native toolchain (no sysroot)\n"
+        "x86_64   Linux x86 64-bit (musl)\n",
+        buf );
 
     ctx_cleanup();
     remove( out_file );
