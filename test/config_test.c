@@ -500,6 +500,148 @@ TEST test_resolve_mode( void )
     PASS();
 }
 
+static int run_load_target_expect_exit( char const * inifiles, char const * target )
+{
+    pid_t pid = fork();
+
+    if ( pid == 0 )
+    {
+        string k, v;
+
+        ctx_init();
+        init( &k );
+        init( &v );
+        push_fmt( &k, "settings.inifiles" );
+        push_fmt( &v, inifiles );
+        insert( &g_ctx.settings, k, v );
+        push_fmt( &g_ctx.target, target );
+
+        load_target_ini();
+        ctx_cleanup();
+        _exit( 0 );
+    }
+
+    if ( pid > 0 )
+    {
+        int status = 0;
+
+        if ( waitpid( pid, &status, 0 ) == pid && WIFEXITED( status ) )
+        {
+            return WEXITSTATUS( status );
+        }
+    }
+
+    return -1;
+}
+
+TEST test_settings_include( void )
+{
+    char const * dir1 = "test_inc1_tmp";
+    char const * dir2 = "test_inc2_tmp";
+    char const * inc1 = "test_inc1_tmp/inc";
+    char const * inc2 = "test_inc2_tmp/inc";
+    char const * f_target = "test_inc1_tmp/myarch.ini";
+    char const * f_base1 = "test_inc1_tmp/inc/base.ini";
+    char const * f_base2 = "test_inc2_tmp/inc/base.ini";
+    char const * f_extra = "test_inc2_tmp/inc/extra.ini";
+    char const * f_missing_tgt = "test_inc1_tmp/missing_inc.ini";
+    char const * f_cycle_tgt = "test_inc1_tmp/cycle_tgt.ini";
+    char const * f_cycle_inc = "test_inc1_tmp/inc/cycle.ini";
+    string k, v;
+    string * val;
+
+    mkdir( dir1, 0700 );
+    mkdir( dir2, 0700 );
+    mkdir( inc1, 0700 );
+    mkdir( inc2, 0700 );
+
+    write_text_file( f_base1,
+        "[compiler]\n"
+        "flags = -Wall -Wextra\n"
+        "release = -O2\n"
+        "[linker]\n"
+        "binary = base-ld\n"
+    );
+    write_text_file( f_base2,
+        "[compiler]\n"
+        "flags = -should-not-win\n"
+    );
+    write_text_file( f_extra,
+        "[archiver]\n"
+        "binary = extra-ar\n"
+        "[compiler]\n"
+        "release = -O3\n"
+    );
+    write_text_file( f_target,
+        "[settings]\n"
+        "name = myarch\n"
+        "include = base; extra\n"
+        "[compiler]\n"
+        "flags = -Wall -Wextra --target=myarch\n"
+    );
+    write_text_file( f_missing_tgt,
+        "[settings]\n"
+        "include = nonexistent\n"
+    );
+    write_text_file( f_cycle_tgt,
+        "[settings]\n"
+        "include = cycle\n"
+    );
+    write_text_file( f_cycle_inc,
+        "[settings]\n"
+        "include = cycle\n"
+    );
+
+    ctx_init();
+    init( &k );
+    init( &v );
+    push_fmt( &k, "settings.inifiles" );
+    push_fmt( &v, "test_inc1_tmp;test_inc2_tmp/" );
+    insert( &g_ctx.settings, k, v );
+    push_fmt( &g_ctx.target, "myarch" );
+
+    load_target_ini();
+
+    /* Overridden in target after [settings].include */
+    val = get_setting( "compiler", "flags" );
+    ASSERT( val != NULL );
+    ASSERT_STR_EQ( "-Wall -Wextra --target=myarch", first( val ) );
+
+    /* Second include overrides first include */
+    val = get_setting( "compiler", "release" );
+    ASSERT( val != NULL );
+    ASSERT_STR_EQ( "-O3", first( val ) );
+
+    /* Inherited from first include (dir1 wins over dir2) */
+    val = get_setting( "linker", "binary" );
+    ASSERT( val != NULL );
+    ASSERT_STR_EQ( "base-ld", first( val ) );
+
+    /* Inherited from second include in dir2 */
+    val = get_setting( "archiver", "binary" );
+    ASSERT( val != NULL );
+    ASSERT_STR_EQ( "extra-ar", first( val ) );
+
+    ctx_cleanup();
+
+    ASSERT_EQ( EXIT_FAILURE, run_load_target_expect_exit( "test_inc1_tmp;test_inc2_tmp", "missing_inc" ) );
+    ASSERT_EQ( EXIT_FAILURE, run_load_target_expect_exit( "test_inc1_tmp", "cycle_tgt" ) );
+
+    remove( f_cycle_inc );
+    remove( f_cycle_tgt );
+    remove( f_missing_tgt );
+    remove( f_target );
+    remove( f_extra );
+    remove( f_base2 );
+    remove( f_base1 );
+    rmdir( inc2 );
+    rmdir( inc1 );
+    rmdir( dir2 );
+    rmdir( dir1 );
+
+    PASS();
+}
+
 SUITE( config_suite )
 {
     RUN_TEST( test_load_repo_ini_and_target );
@@ -509,4 +651,5 @@ SUITE( config_suite )
     RUN_TEST( test_list_targets );
     RUN_TEST( test_list_repo_targets );
     RUN_TEST( test_resolve_mode );
+    RUN_TEST( test_settings_include );
 }

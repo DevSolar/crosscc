@@ -1,6 +1,7 @@
 #include "config.h"
 
 #include "context.h"
+#include "expand.h"
 #include "support/cc_include.h"
 #include "support/solog.h"
 #include "utils.h"
@@ -186,8 +187,142 @@ static bool parse_key_value( string * line, string * section, map( string, strin
     return true;
 }
 
+#define MAX_INCLUDE_DEPTH 8
+
+static bool parse_into( char const * filename, map( string, string ) * settings, int depth );
+
+static void build_ini_path( string * out, string const * dir, char const * subdir, char const * name )
+{
+    size_t nlen = strlen( name );
+
+    clear( out );
+
+    if ( dir && size( dir ) > 0 )
+    {
+        push_fmt( out, *dir );
+
+        if ( *last( out ) != '/' && *last( out ) != '\\' )
+        {
+            push( out, '/' );
+        }
+    }
+
+    if ( subdir && *subdir )
+    {
+        push_fmt( out, subdir, "/" );
+    }
+
+    push_fmt( out, name );
+
+    if ( nlen < 4 || strcmp( name + nlen - 4, ".ini" ) != 0 )
+    {
+        push_fmt( out, ".ini" );
+    }
+}
+
+typedef struct
+{
+    char const * name;
+    string * found_path;
+} include_search_t;
+
+static bool find_include_cb( string * dir, void * udata )
+{
+    include_search_t * ctx = (include_search_t *)udata;
+    string path;
+
+    init( &path );
+    build_ini_path( &path, dir, "inc", ctx->name );
+
+    if ( file_readable( first( &path ) ) )
+    {
+        push_fmt( ctx->found_path, path );
+    }
+
+    cleanup( &path );
+    return size( ctx->found_path ) == 0;
+}
+
+typedef struct
+{
+    map( string, string ) * settings;
+    string const * inifiles;
+    int depth;
+    int ok;
+} include_list_t;
+
+static bool parse_include_cb( string * token, void * udata )
+{
+    include_list_t * ctx = (include_list_t *)udata;
+    string inc_path;
+    include_search_t search;
+
+    ltrim_str( token );
+    rtrim_str( token );
+
+    if ( size( token ) == 0 )
+    {
+        return true;
+    }
+
+    init( &inc_path );
+    search.name = first( token );
+    search.found_path = &inc_path;
+
+    foreach( first( ctx->inifiles ), ";", find_include_cb, &search );
+
+    if ( size( &inc_path ) == 0 )
+    {
+        SOLOG( ERR, "'inc/%s.ini' not found in any of '%s'.", first( token ), first( ctx->inifiles ) );
+        cleanup( &inc_path );
+        ctx->ok = 0;
+        return false;
+    }
+
+    if ( ! parse_into( first( &inc_path ), ctx->settings, ctx->depth + 1 ) )
+    {
+        cleanup( &inc_path );
+        ctx->ok = 0;
+        return false;
+    }
+
+    cleanup( &inc_path );
+    return true;
+}
+
+static bool process_includes( map( string, string ) * settings, int depth )
+{
+    string * raw_inc = get( settings, "settings.include" );
+    string inifiles;
+    string inc_list;
+    include_list_t ctx;
+
+    if ( ! raw_inc || size( raw_inc ) == 0 )
+    {
+        return true;
+    }
+
+    init_clone( &inc_list, raw_inc );
+    expand( &inc_list, NULL );
+    inifiles = get_setting_expanded( "settings", "inifiles" );
+
+    ctx.settings = settings;
+    ctx.inifiles = &inifiles;
+    ctx.depth = depth;
+    ctx.ok = 1;
+
+    if ( foreach( first( &inc_list ), ";", parse_include_cb, &ctx ) < 0 )
+    {
+        ctx.ok = 0;
+    }
+
+    cleanup( &inifiles );
+    cleanup( &inc_list );
+    return ctx.ok != 0;
+}
+
 /* Parse .ini file into target settings map */
-static bool parse_into( char const * filename, map( string, string ) * settings )
+static bool parse_into( char const * filename, map( string, string ) * settings, int depth )
 {
     FILE * fh;
     int lineno = 0;
@@ -195,6 +330,12 @@ static bool parse_into( char const * filename, map( string, string ) * settings 
     string section;
     string line;
     bool ok = true;
+
+    if ( depth > MAX_INCLUDE_DEPTH )
+    {
+        SOLOG( ERR, "Maximum include depth (%d) exceeded at '%s'.", MAX_INCLUDE_DEPTH, filename ? filename : "(null)" );
+        return false;
+    }
 
     init( &section );
     init( &line );
@@ -230,6 +371,15 @@ static bool parse_into( char const * filename, map( string, string ) * settings 
                     ok = false;
                     goto end;
                 }
+
+                if ( strcmp( first( &section ), "settings" ) == 0 && strcmp( first( &line ), "include" ) == 0 )
+                {
+                    if ( ! process_includes( settings, depth ) )
+                    {
+                        ok = false;
+                        goto end;
+                    }
+                }
                 break;
         }
     }
@@ -249,7 +399,7 @@ end:
 /* Parse .ini file into global context settings */
 static void parse( char const * filename )
 {
-    if ( ! parse_into( filename, &g_ctx.settings ) )
+    if ( ! parse_into( filename, &g_ctx.settings, 0 ) )
     {
         exit( EXIT_FAILURE );
     }
@@ -315,17 +465,7 @@ static bool load_target_ini_cb( string * dir, void * udata )
     string path;
     init( &path );
 
-    if ( size( dir ) > 0 )
-    {
-        push_fmt( &path, *dir );
-
-        if ( *last( &path ) != '/' && *last( &path ) != '\\' )
-        {
-            push( &path, '/' );
-        }
-    }
-
-    push_fmt( &path, first( &g_ctx.target ), ".ini" );
+    build_ini_path( &path, dir, NULL, first( &g_ctx.target ) );
 
     if ( file_readable( first( &path ) ) )
     {
@@ -476,7 +616,7 @@ void list_targets( void )
 
         init( &target_settings );
 
-        if ( ! parse_into( first( path ), &target_settings ) )
+        if ( ! parse_into( first( path ), &target_settings, 0 ) )
         {
             SOLOG( WARN, "Skipping malformed target file '%s'", first( path ) );
             cleanup( &target_settings );
