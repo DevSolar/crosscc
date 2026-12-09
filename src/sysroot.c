@@ -403,11 +403,11 @@ void provision_sysroot( void )
         goto fail;
     }
 
-    command = get_setting_expanded( "sysroot", "unpack", first( &archive.path ), first( &base ) );
+    command = get_setting_expanded( "settings", "unpack", first( &archive.path ), first( &base ) );
 
     if ( size( &command ) == 0 )
     {
-        SOLOG( ERR, "Empty sysroot.unpack command" );
+        SOLOG( ERR, "Empty settings.unpack command" );
         goto fail;
     }
 

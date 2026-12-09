@@ -256,7 +256,7 @@ TEST test_provision_sysroot_unset_or_empty_dir( void )
     ctx_init();
     set_setting( "sysroot.base", base_dir );
     set_setting( "settings.download", "false" );
-    set_setting( "sysroot.unpack", "false" );
+    set_setting( "settings.unpack", "false" );
     provision_sysroot();
     ASSERT_EQ( false, dir_readable( base_dir ) );
     ctx_cleanup();
@@ -267,7 +267,7 @@ TEST test_provision_sysroot_unset_or_empty_dir( void )
     set_setting( "sysroot.dir", "" );
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
     set_setting( "settings.download", "false" );
-    set_setting( "sysroot.unpack", "false" );
+    set_setting( "settings.unpack", "false" );
     provision_sysroot();
     ASSERT_EQ( false, dir_readable( base_dir ) );
     ctx_cleanup();
@@ -328,7 +328,7 @@ TEST test_provision_sysroot_dryrun( void )
     set_setting( "sysroot.checksum", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
-    set_setting( "sysroot.unpack", "false {ARG:1}" );
+    set_setting( "settings.unpack", "false {ARG:1}" );
     set_setting( "sysroot.setup", "false" );
 
     provision_sysroot();
@@ -349,7 +349,7 @@ TEST test_provision_sysroot_dryrun( void )
     set_setting( "sysroot.checksum", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
-    set_setting( "sysroot.unpack", "false {ARG:1}" );
+    set_setting( "settings.unpack", "false {ARG:1}" );
     set_setting( "sysroot.setup", "false" );
 
     provision_sysroot();
@@ -391,7 +391,7 @@ TEST test_provision_sysroot_unpack_and_setup( void )
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
-    set_setting( "sysroot.unpack", "test -f {ARG:1} && mkdir -p {sysroot.dir}" );
+    set_setting( "settings.unpack", "test -f {ARG:1} && mkdir -p {sysroot.dir}" );
     set_setting( "sysroot.setup", "touch {sysroot.dir}/setup_done" );
 
     provision_sysroot();
@@ -458,7 +458,7 @@ TEST test_provision_sysroot_errors( void )
     ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
     ctx_cleanup();
 
-    /* Missing sysroot.unpack -> EXIT_FAILURE */
+    /* Missing settings.unpack -> EXIT_FAILURE */
     ctx_init();
     set_setting( "settings.cache", cache_dir );
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
@@ -467,13 +467,13 @@ TEST test_provision_sysroot_errors( void )
     ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
     ctx_cleanup();
 
-    /* Failing sysroot.unpack -> EXIT_FAILURE */
+    /* Failing settings.unpack -> EXIT_FAILURE */
     ctx_init();
     set_setting( "settings.cache", cache_dir );
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
-    set_setting( "sysroot.unpack", "false" );
+    set_setting( "settings.unpack", "false" );
     ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
     ctx_cleanup();
 
@@ -483,7 +483,7 @@ TEST test_provision_sysroot_errors( void )
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", sub_dir );
-    set_setting( "sysroot.unpack", "mkdir -p {sysroot.dir}" );
+    set_setting( "settings.unpack", "mkdir -p {sysroot.dir}" );
     set_setting( "sysroot.setup", "false" );
     ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
     ctx_cleanup();
@@ -517,7 +517,7 @@ TEST test_provision_sysroot_download_creates_cache_dir( void )
     set_setting( "sysroot.checksum", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
-    set_setting( "sysroot.unpack", "test -f '{ARG:1}' && mkdir -p '{ARG:2}/sub'" );
+    set_setting( "settings.unpack", "test -f '{ARG:1}' && mkdir -p '{ARG:2}/sub'" );
 
     provision_sysroot();
 
@@ -567,7 +567,7 @@ TEST test_provision_sysroot_corrupt_cache_recovery( void )
     set_setting( "sysroot.checksum", abc_sha256 );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
-    set_setting( "sysroot.unpack", "test -f '{ARG:1}' && mkdir -p '{ARG:2}/sub'" );
+    set_setting( "settings.unpack", "test -f '{ARG:1}' && mkdir -p '{ARG:2}/sub'" );
 
     provision_sysroot();
 
@@ -591,7 +591,7 @@ TEST test_provision_sysroot_corrupt_cache_recovery( void )
     set_setting( "sysroot.checksum", abc_sha256 );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
-    set_setting( "sysroot.unpack", "mkdir -p '{ARG:2}/sub'" );
+    set_setting( "settings.unpack", "mkdir -p '{ARG:2}/sub'" );
 
     ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
     ASSERT_EQ( false, dir_readable( sub_dir ) );
@@ -614,7 +614,7 @@ TEST test_provision_sysroot_corrupt_cache_recovery( void )
     set_setting( "sysroot.checksum", abc_sha256 );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
-    set_setting( "sysroot.unpack", "mkdir -p '{ARG:2}/sub'" );
+    set_setting( "settings.unpack", "mkdir -p '{ARG:2}/sub'" );
 
     ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
 
