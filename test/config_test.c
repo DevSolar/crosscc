@@ -433,8 +433,9 @@ TEST test_list_repo_targets( void )
     fclose( cap_fh );
     
     ASSERT_STR_EQ(
-        "aarch64  Linux ARM 64-bit (Little Endian)\n"
+        "aarch64  Linux ARM 64-bit LE (musl)\n"
         "host     Host native toolchain (no sysroot)\n"
+        "m68k     Linux m68k 32-bit (musl)\n"
         "x86_64   Linux x86 64-bit (musl)\n",
         buf );
 

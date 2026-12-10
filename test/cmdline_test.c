@@ -381,15 +381,16 @@ TEST test_cmdline_repo_aarch64_ini( void )
     build_cmdline( &cmd );
 
     /* Verify semicolon-separated binary list resolved to an available compiler or fallback */
-    ASSERT( size( &cmd.args ) >= 9 );
+    ASSERT( size( &cmd.args ) >= 12 );
     ASSERT_STR_EQ( "-Wall", arg_at( &cmd, 1 ) );
     ASSERT_STR_EQ( "-Wextra", arg_at( &cmd, 2 ) );
     ASSERT_STR_EQ( "--target=aarch64-linux-musl", arg_at( &cmd, 3 ) );
     ASSERT_STR_EQ( "--sysroot=/opt/sysroots/aarch64-linux-musl-cross/aarch64-linux-musl", arg_at( &cmd, 4 ) );
-    ASSERT_STR_EQ( "-O2", arg_at( &cmd, 7 ) );
-    ASSERT_STR_EQ( "-DNDEBUG", arg_at( &cmd, 8 ) );
-    ASSERT_STR_EQ( "-static", arg_at( &cmd, 9 ) );
-    ASSERT_STR_EQ( "hello.c", arg_at( &cmd, 10 ) );
+    ASSERT_STR_EQ( "-Wno-unused-command-line-argument", arg_at( &cmd, 7 ) );
+    ASSERT_STR_EQ( "-O2", arg_at( &cmd, 8 ) );
+    ASSERT_STR_EQ( "-DNDEBUG", arg_at( &cmd, 9 ) );
+    ASSERT_STR_EQ( "-static", arg_at( &cmd, 10 ) );
+    ASSERT_STR_EQ( "hello.c", arg_at( &cmd, 11 ) );
 
     cmdline_cleanup( &cmd );
     ctx_cleanup();
