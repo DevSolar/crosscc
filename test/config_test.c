@@ -431,12 +431,15 @@ TEST test_list_repo_targets( void )
     nread = fread( buf, 1, sizeof( buf ) - 1, cap_fh );
     buf[ nread ] = '\0';
     fclose( cap_fh );
-    
+
     ASSERT_STR_EQ(
         "aarch64  Linux ARM 64-bit LE (musl)\n"
+        "amigaos  AmigaOS m68k (vbcc)\n"
+        "arm      Linux ARM 32-bit LE (musl)\n"
         "host     Host native toolchain (no sysroot)\n"
+        "i386     Linux x86 32-bit LE (musl)\n"
         "m68k     Linux m68k 32-bit (musl)\n"
-        "x86_64   Linux x86 64-bit (musl)\n",
+        "ppc64    Linux PowerPC 64-bit BE (musl)\n",
         buf );
 
     ctx_cleanup();
