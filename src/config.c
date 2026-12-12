@@ -10,8 +10,8 @@
 
 #include <stdlib.h>
 
-/* Location of the global config file */
-static string global_config_file( void )
+/* Location of the user-local config file */
+static string local_config_file( void )
 {
     char const * conf_env;
     string config_dir;
@@ -49,6 +49,20 @@ static string global_config_file( void )
     }
 
     return config_dir;
+}
+
+/* Location of the global (system-wide) config file */
+static string global_config_file( void )
+{
+    string config_file;
+
+    init( &config_file );
+
+#ifdef CROSSCC_DATADIR
+    push_fmt( &config_file, CROSSCC_DATADIR "/ini/config.ini" );
+#endif
+
+    return config_file;
 }
 
 /* Parse [...] */
@@ -421,7 +435,27 @@ void load_ini( void )
     }
     else
     {
-        ini_file = global_config_file();
+        ini_file = local_config_file();
+
+        if ( size( &ini_file ) == 0 )
+        {
+            cleanup( &ini_file );
+            ini_file = global_config_file();
+        }
+        else if ( ! file_readable( first( &ini_file ) ) )
+        {
+            string global = global_config_file();
+
+            if ( size( &global ) > 0 && file_readable( first( &global ) ) )
+            {
+                cleanup( &ini_file );
+                ini_file = global;
+            }
+            else
+            {
+                cleanup( &global );
+            }
+        }
     }
 
     if ( ! file_readable( first( &ini_file ) ) )

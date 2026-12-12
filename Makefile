@@ -14,7 +14,14 @@ TARGETS = $(EXECUTABLES) check-win-api compile_commands.json
 
 CC = clang
 
+PREFIX  = /usr/local
+BINDIR  = $(PREFIX)/bin
+DATADIR = $(PREFIX)/share/crosscc
+DESTDIR =
+INSTALL = install
+
 CFLAGS = -std=c11 -Weverything -g -I ./src \
+         -DCROSSCC_DATADIR=\"$(DATADIR)\" \
          -Wno-c++-keyword \
          -Wno-cast-align \
          -Wno-cast-qual \
@@ -75,6 +82,16 @@ mrproper: clean
 
 test: test/crosscc_test FORCE
 	./test/crosscc_test
+
+install: crosscc
+	$(INSTALL) -d "$(DESTDIR)$(BINDIR)"
+	$(INSTALL) -m 755 crosscc "$(DESTDIR)$(BINDIR)/crosscc"
+	$(INSTALL) -d "$(DESTDIR)$(DATADIR)/ini"
+	$(INSTALL) -m 644 ini/*.ini "$(DESTDIR)$(DATADIR)/ini/"
+
+uninstall:
+	$(RM) "$(DESTDIR)$(BINDIR)/crosscc"
+	$(RM) -r "$(DESTDIR)$(DATADIR)"
 
 check-win-api: $(EXECUTABLES:=.c) $(MODULES:=.c) Makefile $(SUPPORT_FILES)
 	echo "CC    $@"

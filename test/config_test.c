@@ -168,7 +168,7 @@ TEST test_load_ini_precedence( void )
     write_text_file( xdg_ini, "[origin]\nsource = xdg\n" );
     setenv( "XDG_CONFIG_HOME", xdg_dir, 1 );
 
-    /* 3) Fallback to global_config_file() via XDG_CONFIG_HOME */
+    /* 3) Fallback to local_config_file() via XDG_CONFIG_HOME */
     remove( cwd_ini );
     ctx_init();
     load_ini();
@@ -177,7 +177,7 @@ TEST test_load_ini_precedence( void )
     ASSERT_STR_EQ( "xdg", first( val ) );
     ctx_cleanup();
 
-    /* 2) Current directory crosscc.ini overrides global_config_file() */
+    /* 2) Current directory crosscc.ini overrides local_config_file() */
     write_text_file( cwd_ini, "[origin]\nsource = cwd\n" );
     ctx_init();
     load_ini();
@@ -186,7 +186,7 @@ TEST test_load_ini_precedence( void )
     ASSERT_STR_EQ( "cwd", first( val ) );
     ctx_cleanup();
 
-    /* 1) Command-line g_ctx.config overrides both crosscc.ini and global_config_file() */
+    /* 1) Command-line g_ctx.config overrides both crosscc.ini and local_config_file() */
     write_text_file( cli_ini, "[origin]\nsource = cli\n" );
     ctx_init();
     push_fmt( &g_ctx.config, cli_ini );
@@ -402,7 +402,7 @@ TEST test_list_repo_targets( void )
     string k, v;
     int saved_stdout;
     FILE * cap_fh;
-    char buf[ 256 ];
+    char buf[ 4096 ];
     size_t nread;
 
     ctx_init();
@@ -433,13 +433,42 @@ TEST test_list_repo_targets( void )
     fclose( cap_fh );
 
     ASSERT_STR_EQ(
-        "aarch64  Linux ARM 64-bit LE (musl)\n"
-        "amigaos  AmigaOS m68k (vbcc)\n"
-        "arm      Linux ARM 32-bit LE (musl)\n"
-        "host     Host native toolchain (no sysroot)\n"
-        "i386     Linux x86 32-bit LE (musl)\n"
-        "m68k     Linux m68k 32-bit (musl)\n"
-        "ppc64    Linux PowerPC 64-bit BE (musl)\n",
+        "aarch64             Linux ARM 64-bit LE (musl)\n"
+        "aarch64-clang-gnu   Linux ARM 64-bit LE (clang, gcc sysroot)\n"
+        "aarch64-clang-musl  Linux ARM 64-bit LE (clang, musl sysroot)\n"
+        "aarch64-gcc-gnu     Linux ARM 64-bit LE (gcc, gcc sysroot)\n"
+        "aarch64-gcc-musl    Linux ARM 64-bit LE (gcc, musl sysroot)\n"
+        "armhf-clang-gnu     Linux ARM 32-bit HF (clang, gcc sysroot)\n"
+        "armhf-clang-musl    Linux ARM 32-bit HF (clang, musl sysroot)\n"
+        "armhf-gcc-gnu       Linux ARM 32-bit HF (gcc, gcc sysroot)\n"
+        "armhf-gcc-musl      Linux ARM 32-bit HF (gcc, musl sysroot)\n"
+        "host                Host native toolchain (no sysroot)\n"
+        "i686-clang-gnu      Linux x86 32-bit (clang, gcc sysroot)\n"
+        "i686-clang-musl     Linux x86 32-bit (clang, musl sysroot)\n"
+        "i686-gcc-gnu        Linux x86 32-bit (gcc, gcc sysroot)\n"
+        "i686-gcc-musl       Linux x86 32-bit (gcc, musl sysroot)\n"
+        "m68k                Linux m68k 32-bit (musl)\n"
+        "m68k-clang-gnu      Linux m68k 32-bit (clang, gcc sysroot)\n"
+        "m68k-clang-musl     Linux m68k 32-bit (clang, musl sysroot)\n"
+        "m68k-gcc-gnu        Linux m68k 32-bit (gcc, gcc sysroot)\n"
+        "m68k-gcc-musl       Linux m68k 32-bit (gcc, musl sysroot)\n"
+        "ppc64le-clang-gnu   Linux PPC 64-bit LE (clang, gcc sysroot)\n"
+        "ppc64le-clang-musl  Linux PPC 64-bit LE (clang, musl sysroot)\n"
+        "ppc64le-gcc-gnu     Linux PPC 64-bit LE (gcc, gcc sysroot)\n"
+        "ppc64le-gcc-musl    Linux PPC 64-bit LE (gcc, musl sysroot)\n"
+        "riscv64-clang-gnu   Linux RISC-V 64-bit (clang, gcc sysroot)\n"
+        "riscv64-clang-musl  Linux RISC-V 64-bit (clang, musl sysroot)\n"
+        "riscv64-gcc-gnu     Linux RISC-V 64-bit (gcc, gcc sysroot)\n"
+        "riscv64-gcc-musl    Linux RISC-V 64-bit (gcc, musl sysroot)\n"
+        "s390x-clang-gnu     Linux s390x 64-bit (clang, gcc sysroot)\n"
+        "s390x-clang-musl    Linux s390x 64-bit (clang, musl sysroot)\n"
+        "s390x-gcc-gnu       Linux s390x 64-bit (gcc, gcc sysroot)\n"
+        "s390x-gcc-musl      Linux s390x 64-bit (gcc, musl sysroot)\n"
+        "x86_64              Linux x86 64-bit (musl)\n"
+        "x86_64-clang-gnu    Linux x86 64-bit (clang, gcc sysroot)\n"
+        "x86_64-clang-musl   Linux x86 64-bit (clang, musl sysroot)\n"
+        "x86_64-gcc-gnu      Linux x86 64-bit (gcc, gcc sysroot)\n"
+        "x86_64-gcc-musl     Linux x86 64-bit (gcc, musl sysroot)\n",
         buf );
 
     ctx_cleanup();
