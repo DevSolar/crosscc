@@ -88,8 +88,99 @@ install: crosscc
 	$(INSTALL) -m 755 crosscc "$(DESTDIR)$(BINDIR)/crosscc"
 	$(INSTALL) -d "$(DESTDIR)$(DATADIR)/ini"
 	$(INSTALL) -m 644 ini/*.ini "$(DESTDIR)$(DATADIR)/ini/"
+	set -e; \
+	links=$$(awk ' \
+		function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t\r]+$$/, "", s); return s } \
+		function val(s,    q) { \
+			s = trim(s); q = substr(s, 1, 1); \
+			if (q == "\"" || q == "\047") { s = substr(s, 2); sub(q ".*$$", "", s); return s } \
+			sub(/[ \t]*#.*$$/, "", s); sub(/(^|[ \t]);.*$$/, "", s); return trim(s) \
+		} \
+		function scan(p, d, depth,    ln, s, i, k, v, n, j, inc, a) { \
+			if (depth > 8) return; \
+			s = ""; \
+			while ((getline ln < p) > 0) { \
+				ln = trim(ln); \
+				if (ln ~ /^\[/) { sub(/^\[/, "", ln); sub(/\].*$$/, "", ln); s = trim(ln); continue } \
+				if (ln ~ /^[#;]/ || ln !~ /[:=]/) continue; \
+				i = match(ln, /[:=]/); k = trim(substr(ln, 1, i - 1)); v = val(substr(ln, i + 1)); \
+				if (s == "settings" && k == "include" && v != "") { \
+					n = split(v, a, ";"); \
+					for (j = 1; j <= n; j++) { \
+						inc = trim(a[j]); if (inc == "") continue; \
+						if (inc !~ /\.ini$$/) inc = inc ".ini"; \
+						scan(d "/inc/" inc, d, depth + 1) \
+					} \
+				} else if (k == "binary" && s != "") { \
+					has_bin[s] = (v != "") \
+				} \
+			} \
+			close(p) \
+		} \
+		BEGIN { \
+			sec = ""; \
+			while ((getline ln < ARGV[1]) > 0) { \
+				ln = trim(ln); \
+				if (ln ~ /^\[/) { sub(/^\[/, "", ln); sub(/\].*$$/, "", ln); sec = trim(ln); continue } \
+				if (sec == "modes" && ln !~ /^[#;]/ && ln ~ /[:=]/) { \
+					i = match(ln, /[:=]/); k = trim(substr(ln, 1, i - 1)); v = val(substr(ln, i + 1)); \
+					if (k != "" && v != "") { modes[++nm] = k; mode_sec[k] = v; print "cr" k } \
+				} \
+			} \
+			close(ARGV[1]); \
+			if (nm == 0) exit 1; \
+			for (ai = 2; ai < ARGC; ai++) { \
+				f = ARGV[ai]; t = f; sub(/^.*\//, "", t); sub(/\.ini$$/, "", t); \
+				if (t == "config" || t == "crosscc") continue; \
+				d = f; sub(/\/[^\/]*$$/, "", d); \
+				split("", has_bin); \
+				scan(f, d, 0); \
+				for (mi = 1; mi <= nm; mi++) { \
+					m = modes[mi]; \
+					if (has_bin[mode_sec[m]]) print t "-cr" m \
+				} \
+			} \
+			exit 0 \
+		}' ini/config.ini ini/*.ini); \
+	for link in $$links; do \
+		ln -sf crosscc "$(DESTDIR)$(BINDIR)/$$link"; \
+	done
 
 uninstall:
+	set -e; \
+	modes=$$(awk ' \
+		function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t\r]+$$/, "", s); return s } \
+		function val(s,    q) { \
+			s = trim(s); q = substr(s, 1, 1); \
+			if (q == "\"" || q == "\047") { s = substr(s, 2); sub(q ".*$$", "", s); return s } \
+			sub(/[ \t]*#.*$$/, "", s); sub(/(^|[ \t]);.*$$/, "", s); return trim(s) \
+		} \
+		BEGIN { \
+			for (ai = 1; ai < ARGC; ai++) { \
+				sec = ""; \
+				while ((getline ln < ARGV[ai]) > 0) { \
+					ln = trim(ln); \
+					if (ln ~ /^\[/) { sub(/^\[/, "", ln); sub(/\].*$$/, "", ln); sec = trim(ln); continue } \
+					if (sec == "modes" && ln !~ /^[#;]/ && ln ~ /[:=]/) { \
+						i = match(ln, /[:=]/); k = trim(substr(ln, 1, i - 1)); v = val(substr(ln, i + 1)); \
+						if (k != "" && v != "" && !seen[k]++) print k \
+					} \
+				} \
+				close(ARGV[ai]) \
+			} \
+			exit 0 \
+		}' ini/config.ini "$(DESTDIR)$(DATADIR)/ini/config.ini"); \
+	for m in $$modes; do \
+		$(RM) "$(DESTDIR)$(BINDIR)/cr$$m"; \
+	done; \
+	for f in ini/*.ini "$(DESTDIR)$(DATADIR)/ini"/*.ini; do \
+		[ -f "$$f" ] || continue; \
+		t=$${f##*/}; t=$${t%.ini}; \
+		case "$$t" in config|crosscc) continue ;; esac; \
+		for m in $$modes; do \
+			$(RM) "$(DESTDIR)$(BINDIR)/$$t-cr$$m"; \
+		done; \
+	done
 	$(RM) "$(DESTDIR)$(BINDIR)/crosscc"
 	$(RM) -r "$(DESTDIR)$(DATADIR)"
 

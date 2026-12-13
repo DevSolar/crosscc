@@ -7,6 +7,7 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
         clangd \
         clang-format \
         curl \
+        file \
         g++ \
         g++-aarch64-linux-gnu \
         g++-arm-linux-gnueabihf \

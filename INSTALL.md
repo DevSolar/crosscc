@@ -12,16 +12,18 @@ make mrproper # also remove fetched headers under src/support/
 ## Install & Uninstall
 
 ```sh
-make install   # installs crosscc and ini/*.ini
-make uninstall # removes the installed binary and data directory
+make install   # installs crosscc, cr<mode> / <target>-cr<mode> symlinks, and ini/*.ini
+make uninstall # removes the installed binary, symlinks, and data directory
 ```
+
+`make install` creates relative symlinks to `crosscc` in `$(BINDIR)` for each mode defined under `[modes]` in `ini/config.ini` (`cr<mode>`) as well as `<target>-cr<mode>` for every target `.ini` file in `ini/` whose corresponding mode section defines a non-empty `binary` setting. `make uninstall` removes `crosscc`, all corresponding symlinks, and `$(DATADIR)`.
 
 ## `Makefile` Variables
 
 | Variable | Default | Description |
 |---|---|---|
 | `PREFIX` | `/usr/local` | Base installation prefix. |
-| `BINDIR` | `$(PREFIX)/bin` | Directory where the `crosscc` binary is installed (`0755`). |
+| `BINDIR` | `$(PREFIX)/bin` | Directory where the `crosscc` binary (`0755`) and mode/target symlinks are installed. |
 | `DATADIR` | `$(PREFIX)/share/crosscc` | Directory where `ini/*.ini` files are installed (`0644`). Compiled into `crosscc` as `CROSSCC_DATADIR`. |
 | `DESTDIR` | *(empty)* | Optional staging root prepended to installation paths (useful for packaging). |
 | `INSTALL` | `install` | Command used to create directories and copy installed files. |
