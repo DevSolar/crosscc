@@ -73,6 +73,11 @@ int main( int argc, char * argv[] )
         load_ini();
         list_targets();
     }
+    else if ( g_ctx.xtract )
+    {
+        load_ini();
+        list_links();
+    }
     else
     {
         cmdline_t cmd;

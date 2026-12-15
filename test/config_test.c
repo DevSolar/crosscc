@@ -675,6 +675,170 @@ TEST test_settings_include( void )
     PASS();
 }
 
+static int run_list_links_expect_exit( void )
+{
+    pid_t pid = fork();
+
+    if ( pid == 0 )
+    {
+        ctx_init();
+        list_links();
+        ctx_cleanup();
+        _exit( 0 );
+    }
+
+    if ( pid > 0 )
+    {
+        int status = 0;
+
+        if ( waitpid( pid, &status, 0 ) == pid && WIFEXITED( status ) )
+        {
+            return WEXITSTATUS( status );
+        }
+    }
+
+    return -1;
+}
+
+TEST test_list_links( void )
+{
+    char const * dir1 = "test_links1_tmp";
+    char const * dir2 = "test_links2_tmp";
+    char const * inc1 = "test_links1_tmp/inc";
+    char const * f_inc = "test_links1_tmp/inc/base.ini";
+    char const * f_alpha = "test_links1_tmp/alpha.ini";
+    char const * f_alpha_dup = "test_links2_tmp/alpha.ini";
+    char const * f_beta = "test_links2_tmp/beta.ini";
+    char const * f_bad = "test_links1_tmp/broken.ini";
+    char const * f_cfg = "test_links1_tmp/config.ini";
+    char const * f_xcc = "test_links1_tmp/crosscc.ini";
+    char const * out_file = "test_links_out_tmp.txt";
+    string k, v;
+    int saved_stdout;
+    FILE * cap_fh;
+    char buf[ 1024 ];
+    size_t nread;
+
+    ASSERT_EQ( 0, mkdir( dir1, 0700 ) );
+    ASSERT_EQ( 0, mkdir( inc1, 0700 ) );
+    ASSERT_EQ( 0, mkdir( dir2, 0700 ) );
+
+    write_text_file( f_inc,
+        "[linker]\n"
+        "binary = base-ld\n"
+    );
+    write_text_file( f_alpha,
+        "[settings]\n"
+        "include = base\n"
+        "[compiler-c]\n"
+        "binary = alpha-cc\n"
+        "[debugger]\n"
+        "binary =\n"
+    );
+    write_text_file( f_alpha_dup,
+        "[debugger]\n"
+        "binary = shadowed-gdb\n"
+    );
+    write_text_file( f_beta,
+        "[compiler-c]\n"
+        "binary = beta-cc\n"
+        "[debugger]\n"
+        "binary = beta-gdb\n"
+    );
+    write_text_file( f_bad,
+        "[unclosed\n"
+        "binary = nope\n"
+    );
+    write_text_file( f_cfg,
+        "[compiler-c]\n"
+        "binary = ignored\n"
+    );
+    write_text_file( f_xcc,
+        "[compiler-c]\n"
+        "binary = ignored\n"
+    );
+
+    ctx_init();
+
+    init( &k );
+    init( &v );
+    push_fmt( &k, "settings.inifiles" );
+    push_fmt( &v, "test_links1_tmp;test_links2_tmp" );
+    insert( &g_ctx.settings, k, v );
+
+    init( &k );
+    init( &v );
+    push_fmt( &k, "modes.cc" );
+    push_fmt( &v, "compiler-c" );
+    insert( &g_ctx.settings, k, v );
+
+    init( &k );
+    init( &v );
+    push_fmt( &k, "modes.ld" );
+    push_fmt( &v, "linker" );
+    insert( &g_ctx.settings, k, v );
+
+    init( &k );
+    init( &v );
+    push_fmt( &k, "modes.db" );
+    push_fmt( &v, "debugger" );
+    insert( &g_ctx.settings, k, v );
+
+    init( &k );
+    init( &v );
+    push_fmt( &k, "modes.empty" );
+    insert( &g_ctx.settings, k, v );
+
+    fflush( stdout );
+    saved_stdout = dup( STDOUT_FILENO );
+    ASSERT( saved_stdout >= 0 );
+    cap_fh = fopen( out_file, "w" );
+    ASSERT( cap_fh != NULL );
+    dup2( fileno( cap_fh ), STDOUT_FILENO );
+    fclose( cap_fh );
+
+    list_links();
+
+    fflush( stdout );
+    dup2( saved_stdout, STDOUT_FILENO );
+    close( saved_stdout );
+
+    cap_fh = fopen( out_file, "r" );
+    ASSERT( cap_fh != NULL );
+    nread = fread( buf, 1, sizeof( buf ) - 1, cap_fh );
+    buf[ nread ] = '\0';
+    fclose( cap_fh );
+
+    ASSERT_STR_EQ(
+        "crcc\n"
+        "crdb\n"
+        "crld\n"
+        "alpha-crcc\n"
+        "alpha-crld\n"
+        "beta-crcc\n"
+        "beta-crdb\n",
+        buf );
+
+    ctx_cleanup();
+
+    /* No configured modes -> exits with EXIT_FAILURE */
+    ASSERT_EQ( EXIT_FAILURE, run_list_links_expect_exit() );
+
+    remove( out_file );
+    remove( f_xcc );
+    remove( f_cfg );
+    remove( f_bad );
+    remove( f_beta );
+    remove( f_alpha_dup );
+    remove( f_alpha );
+    remove( f_inc );
+    rmdir( inc1 );
+    rmdir( dir2 );
+    rmdir( dir1 );
+
+    PASS();
+}
+
 SUITE( config_suite )
 {
     RUN_TEST( test_load_repo_ini_and_target );
@@ -685,4 +849,5 @@ SUITE( config_suite )
     RUN_TEST( test_list_repo_targets );
     RUN_TEST( test_resolve_mode );
     RUN_TEST( test_settings_include );
+    RUN_TEST( test_list_links );
 }

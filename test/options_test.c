@@ -243,6 +243,25 @@ TEST test_verbose_option( void )
     PASS();
 }
 
+TEST test_xtract_option( void )
+{
+    char * argv_short[] = { "crosscc", "-Wx,x" };
+    char * argv_long[] = { "crosscc", "-Wx,xtract" };
+
+    ctx_init();
+    ASSERT_EQ( false, g_ctx.xtract );
+    parse_options( 2, argv_short );
+    ASSERT_EQ( true, g_ctx.xtract );
+    ctx_cleanup();
+
+    ctx_init();
+    parse_options( 2, argv_long );
+    ASSERT_EQ( true, g_ctx.xtract );
+    ctx_cleanup();
+
+    PASS();
+}
+
 SUITE( options_suite )
 {
     RUN_TEST( test_parse_options );
@@ -251,4 +270,5 @@ SUITE( options_suite )
     RUN_TEST( test_target_mode_conflict );
     RUN_TEST( test_command_prefix );
     RUN_TEST( test_verbose_option );
+    RUN_TEST( test_xtract_option );
 }
