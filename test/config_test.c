@@ -60,7 +60,7 @@ TEST test_load_repo_ini_and_target( void )
 
     val = get_setting( "settings", "id" );
     ASSERT( val != NULL );
-    ASSERT_STR_EQ( "aarch64-linux-musl", first( val ) );
+    ASSERT_STR_EQ( "aarch64-buildroot-linux-musl", first( val ) );
 
     val = get_setting( "compiler-c", "binary" );
     ASSERT( val != NULL );
@@ -72,7 +72,7 @@ TEST test_load_repo_ini_and_target( void )
 
     val = get_setting( "sysroot", "checksum" );
     ASSERT( val != NULL );
-    ASSERT_EQ( 0, size( val ) );
+    ASSERT_STR_EQ( "b388c480a48e8e9f9b99e3d14e69219c4d61e5a2424a82faecb88a015b781a60", first( val ) );
 
     ctx_cleanup();
     PASS();
