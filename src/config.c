@@ -465,6 +465,7 @@ void load_ini( void )
         exit( EXIT_FAILURE );
     }
 
+    SOLOG( INFO, "Using main configuration file '%s'.", first( &ini_file ) );
     parse( first( &ini_file ) );
     cleanup( &ini_file );
 }
