@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../pdclib"
+		},
+		{
+			"path": "../astrolabe"
+		}
+	],
+	"settings": {}
+}

@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug crosscc",
+      "type": "cppdbg",
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "request": "launch",
+      "program": "${workspaceFolder}/crosscc",
+      "args": ["-Wx,config=ini/config.ini", "-v"],
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "build crosscc"
+    },
+    {
+      "name": "Debug crosscc_test",
+      "type": "cppdbg",
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "request": "launch",
+      "program": "${workspaceFolder}/test/crosscc_test",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "preLaunchTask": "build crosscc tests"
+    }
+  ]
+}
