@@ -26,19 +26,13 @@ static bool sysroot_cache_file_cb( string * dir, void * udata )
 
     init( &filename );
 
-    /* Add 'dir', conditionally with separator */
+    /* Add 'dir' and 'basename' */
     if ( dir && size( dir ) > 0 )
     {
         push_fmt( &filename, first( dir ) );
-
-        if ( *last( dir ) != '/' && *last( dir ) != '\\' )
-        {
-            push_fmt( &filename, "/" );
-        }
     }
 
-    /* Add 'basename' */
-    push_fmt( &filename, first( &archive->basename ) );
+    path_join( &filename, first( &archive->basename ) );
 
     if ( file_readable( first( &filename ) ) )
     {
@@ -174,16 +168,6 @@ static bool run_sysroot_command( char const * key, string * command )
     return true;
 }
 
-static void append_archive_basename( string * path, string * basename )
-{
-    if ( size( path ) > 0 && *last( path ) != '/' && *last( path ) != '\\' )
-    {
-        push_fmt( path, "/" );
-    }
-
-    push_fmt( path, first( basename ) );
-}
-
 void sysroot_archive_download( sysroot_archive_t * archive )
 {
     string url;
@@ -206,7 +190,7 @@ void sysroot_archive_download( sysroot_archive_t * archive )
     }
 
     push_fmt( &dest, first( &archive->path ) );
-    append_archive_basename( &dest, &archive->basename );
+    path_join( &dest, first( &archive->basename ) );
     command = get_setting_expanded( "settings", "download", first( &url ), first( &dest ) );
 
     if ( size( &command ) == 0 )
@@ -226,7 +210,7 @@ void sysroot_archive_download( sysroot_archive_t * archive )
         cleanup( &command );
         cleanup( &dest );
         cleanup( &url );
-        append_archive_basename( &archive->path, &archive->basename );
+        path_join( &archive->path, first( &archive->basename ) );
         return;
     }
 

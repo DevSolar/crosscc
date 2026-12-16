@@ -514,6 +514,33 @@ TEST test_spantol( void )
     PASS();
 }
 
+TEST test_path_join( void )
+{
+    string p;
+    init( &p );
+
+    path_join( &p, "ini" );
+    ASSERT_STR_EQ( "ini", first( &p ) );
+
+    path_join( &p, "sub" );
+    ASSERT_STR_EQ( "ini/sub", first( &p ) );
+
+    path_join( &p, "/file.ini" );
+    ASSERT_STR_EQ( "ini/sub/file.ini", first( &p ) );
+
+    path_join( &p, "" );
+    path_join( &p, NULL );
+    ASSERT_STR_EQ( "ini/sub/file.ini", first( &p ) );
+
+    clear( &p );
+    push_fmt( &p, "C:\\root\\" );
+    path_join( &p, "\\bin" );
+    ASSERT_STR_EQ( "C:\\root\\bin", first( &p ) );
+
+    cleanup( &p );
+    PASS();
+}
+
 SUITE( utils_suite )
 {
     RUN_TEST( test_stricmp );
@@ -521,6 +548,7 @@ SUITE( utils_suite )
     RUN_TEST( test_strvicmp );
     RUN_TEST( test_file_readable );
     RUN_TEST( test_dir_readable );
+    RUN_TEST( test_path_join );
     RUN_TEST( test_rtrim_str );
     RUN_TEST( test_ltrim );
     RUN_TEST( test_ltrim_str );

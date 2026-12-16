@@ -217,19 +217,10 @@ static void build_ini_path( string * out, string const * dir, char const * subdi
     if ( dir && size( dir ) > 0 )
     {
         push_fmt( out, *dir );
-
-        if ( *last( out ) != '/' && *last( out ) != '\\' )
-        {
-            push( out, '/' );
-        }
     }
 
-    if ( subdir && *subdir )
-    {
-        push_fmt( out, subdir, "/" );
-    }
-
-    push_fmt( out, name );
+    path_join( out, subdir );
+    path_join( out, name );
 
     if ( nlen < 4 || strcmp( name + nlen - 4, ".ini" ) != 0 )
     {
@@ -571,14 +562,9 @@ static bool list_targets_cb( string * dir, void * udata )
                 if ( size( dir ) > 0 )
                 {
                     push_fmt( &path, *dir );
-
-                    if ( *last( &path ) != '/' && *last( &path ) != '\\' )
-                    {
-                        push( &path, '/' );
-                    }
                 }
 
-                push_fmt( &path, ent->d_name );
+                path_join( &path, ent->d_name );
 
                 if ( file_readable( first( &path ) ) )
                 {

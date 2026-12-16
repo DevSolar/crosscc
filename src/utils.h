@@ -33,6 +33,8 @@ long spantol( strspan_t * span, char const ** endp );
 bool file_readable( char const * filename );
 /* returns true if 'dirname' identifies a readable directory */
 bool dir_readable( char const * dirname );
+/* appends 'part' to 'path', inserting or deduplicating a '/' separator as needed */
+void path_join( string * path, char const * part );
 
 /* trims trailing whitespace from str */
 void rtrim_str( string * str );

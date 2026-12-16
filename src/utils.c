@@ -250,6 +250,32 @@ bool dir_readable( char const * dirname )
     return false;
 }
 
+void path_join( string * path, char const * part )
+{
+    if ( ! path || ! part || ! *part )
+    {
+        return;
+    }
+
+    if ( size( path ) > 0 )
+    {
+        char end_ch = *last( path );
+        bool has_sep = ( end_ch == '/' || end_ch == '\\' );
+        bool part_sep = ( *part == '/' || *part == '\\' );
+
+        if ( has_sep && part_sep )
+        {
+            ++part;
+        }
+        else if ( ! has_sep && ! part_sep )
+        {
+            push( path, '/' );
+        }
+    }
+
+    push_fmt( path, part );
+}
+
 void rtrim_str( string * str )
 {
     SOLOG( TRACE, "rtrim_str( \"%s\" )", str ? ( size( str ) > 0 ? first( str ) : "" ) : "(null)" );
@@ -581,25 +607,10 @@ static bool find_first_cb( string * dir_token, void * udata )
     if ( dir_token && size( dir_token ) > 0 )
     {
         push_fmt( &path, first( dir_token ) );
-
-        if ( *last( &path ) != '/' && *last( &path ) != '\\' )
-        {
-            push_fmt( &path, "/" );
-        }
     }
 
     /* Verbatim path */
-    if ( ctx->subpath && *ctx->subpath )
-    {
-        char const * subpath = ctx->subpath;
-
-        if ( ( *subpath == '/' || *subpath == '\\' ) && size( &path ) > 0 )
-        {
-            ++subpath;
-        }
-
-        push_fmt( &path, subpath );
-    }
+    path_join( &path, ctx->subpath );
 
     SOLOG( TRACE, "find_first_cb testing path: \"%s\"", first( &path ) );
 
