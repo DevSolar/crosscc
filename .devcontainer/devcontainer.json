@@ -6,8 +6,7 @@
   "customizations": {
     "vscode": {
       "extensions": [
-        "llvm-vs-code-extensions.vscode-clangd",
-        "Google.google-antigravity"
+        "llvm-vs-code-extensions.vscode-clangd"
       ]
     }
   },

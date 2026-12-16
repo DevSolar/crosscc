@@ -89,8 +89,8 @@ install: crosscc
 	$(INSTALL) -d "$(DESTDIR)$(DATADIR)/ini"
 	$(INSTALL) -m 644 ini/*.ini "$(DESTDIR)$(DATADIR)/ini/"
 	set -e; \
-	links=$$(XDG_DATA_HOME=/dev/null ./crosscc -Wx,config=ini/config.ini -Wx,xtract); \
-	for link in $$links; do \
+	for link in $$(XDG_DATA_HOME=/dev/null ./crosscc -Wx,config=ini/config.ini -Wx,xtract) \
+	do \
 		ln -sf crosscc "$(DESTDIR)$(BINDIR)/$$link"; \
 	done
 
