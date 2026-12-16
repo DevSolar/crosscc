@@ -103,7 +103,9 @@ static bool parse_section( string * line, string * section )
 static bool parse_key_value( string * line, string * section, map( string, string ) * settings )
 {
     /* Pointing at the assignment */
-    char * s = strpbrk( first( line ), ":=" );
+    char const * s = strpbrk( first( line ), ":=" );
+    char const * val;
+    string raw_key;
     string key;
     string value;
 
@@ -119,58 +121,63 @@ static bool parse_key_value( string * line, string * section, map( string, strin
         return false;
     }
 
-    /* Splitting off key and value */
-    *s++ = '\0';
-    s = ltrim( s );
+    /* Extract and trim key */
+    init( &raw_key );
+    push_n( &raw_key, first( line ), (size_t)( s - first( line ) ) );
+    rtrim_str( &raw_key );
 
-    /* Trimming key */
-    rtrim( first( line ) );
-
-    if ( *first( line ) == '\0' )
+    if ( size( &raw_key ) == 0 )
     {
         SOLOG( ERR, "'%s': Empty key", first( line ) );
+        cleanup( &raw_key );
         return false;
     }
 
-    if ( *s == '"' || *s == '\'' )
+    val = ltrim( s + 1 );
+    init( &value );
+
+    if ( *val == '"' || *val == '\'' )
     {
         /* Quoted value */
-        char * p = strchr( s + 1, *s );
+        char const * p = strchr( val + 1, *val );
+        char const * tail;
 
         if ( ! p )
         {
-            SOLOG( ERR, "'%s': Unpaired '%c'", s, *s );
+            SOLOG( ERR, "'%s': Unpaired '%c'", val, *val );
+            cleanup( &raw_key );
+            cleanup( &value );
             return false;
         }
 
         /* Getting the quoted value (no quote escaping) */
-        ++s;
-        *p = '\0';
+        push_n( &value, val + 1, (size_t)( p - ( val + 1 ) ) );
+        tail = ltrim( p + 1 );
 
-        p = ltrim( p + 1 );
-
-        if ( *p && *p != ';' && *p != '#' )
+        if ( *tail && *tail != ';' && *tail != '#' )
         {
-            SOLOG( ERR, "'%s': Excess text after quoted value", s );
+            SOLOG( ERR, "'%s': Excess text after quoted value", first( &value ) );
+            cleanup( &raw_key );
+            cleanup( &value );
             return false;
         }
     }
     else
     {
-        char * p = s;
+        char const * p = val;
 
         while ( *p )
         {
-            if ( *p == '#' || ( *p == ';' && ( p == s || *( p - 1 ) == ' ' || *( p - 1 ) == '\t' ) ) )
+            if ( *p == '#' || ( *p == ';' && ( p == val || *( p - 1 ) == ' ' || *( p - 1 ) == '\t' ) ) )
             {
-                *p = '\0';
                 break;
             }
 
             ++p;
         }
 
-        rtrim( s );
+        push_n( &value, val, (size_t)( p - val ) );
+        rtrim_str( &value );
     }
 
     init( &key );
@@ -180,10 +187,10 @@ static bool parse_key_value( string * line, string * section, map( string, strin
         push_fmt( &key, first( section ), "." );
     }
 
-    push_fmt( &key, first( line ) );
-
-    init( &value );
-    push_fmt( &value, s );
+    push_fmt( &key, first( &raw_key ) );
+    clear( line );
+    push_fmt( line, first( &raw_key ) );
+    cleanup( &raw_key );
 
     SOLOG( TRACE, "Insert {%s}, {%s}", first( &key ), first( &value ) );
 

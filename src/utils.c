@@ -250,23 +250,6 @@ bool dir_readable( char const * dirname )
     return false;
 }
 
-void rtrim( char * s )
-{
-    SOLOG( TRACE, "rtrim( \"%s\" )", s ? s : "(null)" );
-
-    if ( s && *s )
-    {
-        char * p = s + strlen( s );
-
-        while ( p > s && isspace( (unsigned char)*( p - 1 ) ) )
-        {
-            --p;
-        }
-
-        *p = '\0';
-    }
-}
-
 void rtrim_str( string * str )
 {
     SOLOG( TRACE, "rtrim_str( \"%s\" )", str ? ( size( str ) > 0 ? first( str ) : "" ) : "(null)" );

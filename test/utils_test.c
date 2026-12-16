@@ -81,36 +81,6 @@ TEST test_dir_readable( void )
     PASS();
 }
 
-TEST test_rtrim( void )
-{
-    char buf1[] = "hello   ";
-    char buf2[] = "  world\t\n ";
-    char buf3[] = "no_trailing";
-    char buf4[] = "   ";
-    char buf5[] = "";
-    char * buf6 = NULL;
-
-    rtrim( buf1 );
-    ASSERT_STR_EQ( "hello", buf1 );
-
-    rtrim( buf2 );
-    ASSERT_STR_EQ( "  world", buf2 );
-
-    rtrim( buf3 );
-    ASSERT_STR_EQ( "no_trailing", buf3 );
-
-    rtrim( buf4 );
-    ASSERT_STR_EQ( "", buf4 );
-
-    rtrim( buf5 );
-    ASSERT_STR_EQ( "", buf5 );
-
-    rtrim( buf6 );
-    ASSERT( buf6 == NULL );
-
-    PASS();
-}
-
 TEST test_rtrim_str( void )
 {
     string s1;
@@ -551,7 +521,6 @@ SUITE( utils_suite )
     RUN_TEST( test_strvicmp );
     RUN_TEST( test_file_readable );
     RUN_TEST( test_dir_readable );
-    RUN_TEST( test_rtrim );
     RUN_TEST( test_rtrim_str );
     RUN_TEST( test_ltrim );
     RUN_TEST( test_ltrim_str );

@@ -34,8 +34,6 @@ bool file_readable( char const * filename );
 /* returns true if 'dirname' identifies a readable directory */
 bool dir_readable( char const * dirname );
 
-/* trims trailing whitespace from s */
-void rtrim( char * s );
 /* trims trailing whitespace from str */
 void rtrim_str( string * str );
 
