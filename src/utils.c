@@ -374,7 +374,7 @@ int get_line( FILE * fh, string * line, int * lineno )
                     continued = false;
                 }
             }
-            else if ( len > 0 )
+            else
             {
                 push_fmt( line, buf );
             }

@@ -32,16 +32,13 @@ static string exe_basename( char const * path )
         sep = strrpbrk( &span, "/\\" );
         base = sep ? sep + 1 : path;
 
-        if ( *base )
-        {
-            push_fmt( &name, base );
-            len = size( &name );
+        push_fmt( &name, base );
+        len = size( &name );
 
-            /* strip ".exe" case-insensitively (Windows) */
-            if ( len > 4 && stricmp( first( &name ) + len - 4, ".exe" ) == 0 )
-            {
-                erase_n( &name, len - 4, 4 );
-            }
+        /* strip ".exe" case-insensitively (Windows) */
+        if ( len > 4 && stricmp( first( &name ) + len - 4, ".exe" ) == 0 )
+        {
+            erase_n( &name, len - 4, 4 );
         }
     }
 

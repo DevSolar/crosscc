@@ -183,11 +183,7 @@ static bool parse_key_value( string * line, string * section, map( string, strin
     push_fmt( &key, first( line ) );
 
     init( &value );
-
-    if ( *s )
-    {
-        push_fmt( &value, s );
-    }
+    push_fmt( &value, s );
 
     SOLOG( TRACE, "Insert {%s}, {%s}", first( &key ), first( &value ) );
 

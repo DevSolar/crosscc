@@ -140,10 +140,10 @@ include $(DEPS)
 # Support files #
 # ------------- #
 
-# Convenient Containers v1.4.3
+# Convenient Containers v1.4.4
 src/support/cc.h:
 	echo "GET   $(@F)"
-	curl -sSL "https://raw.githubusercontent.com/JacksonAllan/CC/refs/tags/v1.4.3/$(@F)" -o $@
+	curl -sSL "https://raw.githubusercontent.com/JacksonAllan/CC/refs/tags/v1.4.4/$(@F)" -o $@
 
 # GreaTest v1.5.0
 src/support/greatest.h:

@@ -89,10 +89,7 @@ sysroot_archive_t sysroot_cache_file( void )
         char const * sep = strrpbrk( &url_span, "/\\" );
         char const * basename = sep ? sep + 1 : first( &url );
 
-        if ( basename && *basename )
-        {
-            push_fmt( &archive.basename, basename );
-        }
+        push_fmt( &archive.basename, basename );
     }
 
     if ( size( &archive.basename ) > 0 )
