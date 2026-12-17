@@ -25,7 +25,7 @@ bool str_ends_with_ci( string const * str, char const * suffix );
 /* return pointer to last appearance of any character in c in span,
  * or NULL if none of the characters in c are found in c
  */
-char * strrpbrk( strspan_t * span, char const * c );
+char const * strrpbrk( strspan_t * span, char const * c );
 
 /* parse a positive base-10 integer from span.
  * sets *endp to the first non-digit character, or span->begin on failure.
@@ -45,7 +45,7 @@ void rtrim_str( string * str );
 /* returns pointer to the first non-whitespace character in s;
  * does not, actually, trim the string
  */
-char * ltrim( char const * s );
+char const * ltrim( char const * s );
 /* trims leading whitespace from str */
 void ltrim_str( string * str );
 

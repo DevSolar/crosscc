@@ -69,8 +69,8 @@ static string global_config_file( void )
 static bool parse_section( string * line, string * section )
 {
     /* End of section name */
-    char * s = strchr( first( line ) + 1, ']' );
-    char * p;
+    char const * s = strchr( first( line ) + 1, ']' );
+    char const * p;
 
     if ( s == NULL )
     {

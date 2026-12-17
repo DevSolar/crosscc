@@ -122,19 +122,20 @@ static void apply_env_win32( vec( string ) * env )
     }
 }
 
-static void quote_arg_win32( string * out, char const * arg )
+static void quote_arg_win32( string * out, string const * arg )
 {
+    char const * raw = first( arg );
     char const * p;
 
-    if ( *arg != '\0' && strpbrk( arg, " \t\"" ) == NULL )
+    if ( size( arg ) > 0 && strpbrk( raw, " \t\"" ) == NULL )
     {
-        push_fmt( out, arg );
+        push_fmt( out, raw );
         return;
     }
 
     push( out, '"' );
 
-    for ( p = arg; *p != '\0'; ++p )
+    for ( p = raw; *p != '\0'; ++p )
     {
         size_t backslashes = 0;
 
@@ -177,28 +178,20 @@ static void quote_arg_win32( string * out, char const * arg )
 }
 #endif
 
-static char ** build_argv( vec( string ) * args )
+static void build_argv( vec( char * ) * argv, vec( string ) * args )
 {
-    size_t argc = size( args );
-    char ** argv = malloc( ( argc + 1 ) * sizeof( char * ) );
+    init( argv );
 
-    if ( ! argv )
-    {
-        SOLOG( ERR, "Out of memory allocating argv." );
-        return NULL;
-    }
-
-    for ( size_t i = 0; i < argc; ++i )
+    for ( size_t i = 0; i < size( args ); ++i )
     {
         string * arg = get( args, i );
-        argv[i] = first( arg );
+        push( argv, first( arg ) );
     }
 
-    argv[argc] = NULL;
-    return argv;
+    push( argv, NULL );
 }
 
-static void log_cmd_debug( char const * label, vec( string ) * env, char ** argv, size_t argc )
+static void log_cmd_debug( char const * label, vec( string ) * env, vec( string ) * args )
 {
     if ( solog_config.level <= SOLOG_LVL_DEBUG )
     {
@@ -208,38 +201,31 @@ static void log_cmd_debug( char const * label, vec( string ) * env, char ** argv
             SOLOG( DEBUG, "%s env[%zu] = '%s'", label, i, first( e ) );
         }
 
-        for ( size_t i = 0; i < argc; ++i )
+        for ( size_t i = 0; i < size( args ); ++i )
         {
-            SOLOG( DEBUG, "%s argv[%zu] = '%s'", label, i, argv[i] );
+            string * a = get( args, i );
+            SOLOG( DEBUG, "%s argv[%zu] = '%s'", label, i, first( a ) );
         }
     }
 }
 
 #ifdef _WIN32
-static void build_quoted_win32( vec( string ) * quoted, char ** argv, size_t argc )
+static void build_quoted_win32( vec( string ) * quoted, vec( string ) * args )
 {
     init( quoted );
 
-    for ( size_t i = 0; i < argc; ++i )
+    for ( size_t i = 0; i < size( args ); ++i )
     {
         string q;
         init( &q );
-        quote_arg_win32( &q, argv[i] );
+        quote_arg_win32( &q, get( args, i ) );
         push( quoted, q );
-    }
-
-    for ( size_t i = 0; i < argc; ++i )
-    {
-        string * q = get( quoted, i );
-        argv[i] = first( q );
     }
 }
 #endif
 
 int execute_cmdline( cmdline_t * cmd )
 {
-    char ** argv;
-    char ** bg_argv = NULL;
     bool has_bg;
 
     if ( ! cmd || size( &cmd->args ) == 0 )
@@ -255,57 +241,50 @@ int execute_cmdline( cmdline_t * cmd )
     }
 
     has_bg = size( &cmd->bg_args ) > 0;
-    argv = build_argv( &cmd->args );
-
-    if ( ! argv )
-    {
-        return EXIT_FAILURE;
-    }
 
     if ( has_bg )
     {
-        bg_argv = build_argv( &cmd->bg_args );
-
-        if ( ! bg_argv )
-        {
-            free( argv );
-            return EXIT_FAILURE;
-        }
-
-        log_cmd_debug( "bg", &cmd->bg_env, bg_argv, size( &cmd->bg_args ) );
+        log_cmd_debug( "bg", &cmd->bg_env, &cmd->bg_args );
     }
 
-    log_cmd_debug( "fg", &cmd->env, argv, size( &cmd->args ) );
+    log_cmd_debug( "fg", &cmd->env, &cmd->args );
 
 #ifdef _WIN32
     {
         intptr_t bg_handle = -1;
-        char const * prog = argv[0];
+        string * first_arg = first( &cmd->args );
+        char const * prog = first( first_arg );
         vec( string ) quoted;
+        vec( char * ) argv;
         intptr_t rc;
 
         if ( has_bg )
         {
-            char const * bg_prog = bg_argv[0];
+            string * first_bg = first( &cmd->bg_args );
+            char const * bg_prog = first( first_bg );
             vec( string ) bg_quoted;
+            vec( char * ) bg_argv;
 
             apply_env_win32( &cmd->bg_env );
-            build_quoted_win32( &bg_quoted, bg_argv, size( &cmd->bg_args ) );
-            bg_handle = _spawnvp( _P_NOWAIT, bg_prog, (char const * const *)bg_argv );
+            build_quoted_win32( &bg_quoted, &cmd->bg_args );
+            build_argv( &bg_argv, &bg_quoted );
+            bg_handle = _spawnvp( _P_NOWAIT, bg_prog, (char const * const *)first( &bg_argv ) );
+            cleanup( &bg_argv );
             cleanup( &bg_quoted );
-            free( bg_argv );
 
             if ( bg_handle == -1 )
             {
                 SOLOG( ERR, "Failed to start background '%s': %s", bg_prog, strerror( errno ) );
-                free( argv );
                 return EXIT_FAILURE;
             }
         }
 
         apply_env_win32( &cmd->env );
-        build_quoted_win32( &quoted, argv, size( &cmd->args ) );
-        rc = _spawnvp( _P_WAIT, prog, (char const * const *)argv );
+        build_quoted_win32( &quoted, &cmd->args );
+        build_argv( &argv, &quoted );
+        rc = _spawnvp( _P_WAIT, prog, (char const * const *)first( &argv ) );
+        cleanup( &argv );
+        cleanup( &quoted );
 
         if ( bg_handle != -1 )
         {
@@ -323,22 +302,23 @@ int execute_cmdline( cmdline_t * cmd )
         if ( rc == -1 )
         {
             SOLOG( ERR, "Failed to execute '%s': %s", prog, strerror( errno ) );
-            cleanup( &quoted );
-            free( argv );
             return EXIT_FAILURE;
         }
 
-        cleanup( &quoted );
-        free( argv );
         return (int)rc;
     }
 #else
     {
+        vec( char * ) argv;
+        vec( char * ) bg_argv;
         pid_t bg_pid = -1;
         pid_t pid;
 
+        build_argv( &argv, &cmd->args );
+
         if ( has_bg )
         {
+            build_argv( &bg_argv, &cmd->bg_args );
             fflush( stdout );
             fflush( stderr );
             bg_pid = fork();
@@ -346,20 +326,21 @@ int execute_cmdline( cmdline_t * cmd )
             if ( bg_pid < 0 )
             {
                 SOLOG( ERR, "fork() failed for background runner: %s", strerror( errno ) );
-                free( bg_argv );
-                free( argv );
+                cleanup( &bg_argv );
+                cleanup( &argv );
                 return EXIT_FAILURE;
             }
 
             if ( bg_pid == 0 )
             {
+                char ** raw_bg = first( &bg_argv );
                 apply_env_posix( &cmd->bg_env );
-                execvp( bg_argv[0], bg_argv );
-                SOLOG( ERR, "Failed to execute '%s': %s", bg_argv[0], strerror( errno ) );
+                execvp( raw_bg[0], raw_bg );
+                SOLOG( ERR, "Failed to execute '%s': %s", raw_bg[0], strerror( errno ) );
                 _exit( 127 );
             }
 
-            free( bg_argv );
+            cleanup( &bg_argv );
         }
 
         fflush( stdout );
@@ -376,19 +357,20 @@ int execute_cmdline( cmdline_t * cmd )
                 waitpid( bg_pid, NULL, 0 );
             }
 
-            free( argv );
+            cleanup( &argv );
             return EXIT_FAILURE;
         }
 
         if ( pid == 0 )
         {
+            char ** raw_argv = first( &argv );
             apply_env_posix( &cmd->env );
-            execvp( argv[0], argv );
-            SOLOG( ERR, "Failed to execute '%s': %s", argv[0], strerror( errno ) );
+            execvp( raw_argv[0], raw_argv );
+            SOLOG( ERR, "Failed to execute '%s': %s", raw_argv[0], strerror( errno ) );
             _exit( 127 );
         }
 
-        free( argv );
+        cleanup( &argv );
 
         {
             int status = 0;

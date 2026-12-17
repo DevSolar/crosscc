@@ -61,7 +61,7 @@ void parse_options( int argc, char * argv[] )
         if ( size( &g_ctx.command ) > 0 )
         {
             strspan_t span = { first( &g_ctx.command ), end( &g_ctx.command ) };
-            char * hyphen = strrpbrk( &span, "-" );
+            char const * hyphen = strrpbrk( &span, "-" );
 
             if ( hyphen != NULL )
             {

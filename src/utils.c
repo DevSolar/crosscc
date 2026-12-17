@@ -130,7 +130,7 @@ bool str_ends_with_ci( string const * str, char const * suffix )
     return str_ends_with_impl( str, suffix, true );
 }
 
-char * strrpbrk( strspan_t * span, char const * c )
+char const * strrpbrk( strspan_t * span, char const * c )
 {
     SOLOG( TRACE, "strrpbrk( %p, \"%s\" )", (void *)span, c ? c : "(null)" );
 
@@ -147,8 +147,8 @@ char * strrpbrk( strspan_t * span, char const * c )
         {
             if ( ( *p != '\0' ) && ( strchr( c, *p ) != NULL ) )
             {
-                SOLOG( TRACE, "strrpbrk(...) -> %p", (void *)p );
-                return (char *)p;
+                SOLOG( TRACE, "strrpbrk(...) -> %p", (void const *)p );
+                return p;
             }
 
             --p;
@@ -322,7 +322,7 @@ void rtrim_str( string * str )
     }
 }
 
-char * ltrim( char const * s )
+char const * ltrim( char const * s )
 {
     SOLOG( TRACE, "ltrim( \"%s\" )", s ? s : "(null)" );
 
@@ -334,7 +334,7 @@ char * ltrim( char const * s )
         }
     }
 
-    return (char *)s;
+    return s;
 }
 
 void ltrim_str( string * str )
@@ -343,7 +343,7 @@ void ltrim_str( string * str )
 
     if ( str && size( str ) > 0 )
     {
-        char * s = ltrim( first( str ) );
+        char const * s = ltrim( first( str ) );
         size_t n = (size_t)( s - first( str ) );
 
         if ( n > 0 )
