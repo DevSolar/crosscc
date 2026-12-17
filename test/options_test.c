@@ -49,29 +49,13 @@ TEST test_parse_options( void )
     PASS();
 }
 
-static int run_expect_exit( int argc, char * argv[] )
+static bool run_parse_options( int argc, char * argv[] )
 {
-    pid_t pid = fork();
-
-    if ( pid == 0 )
-    {
-        ctx_init();
-        parse_options( argc, argv );
-        ctx_cleanup();
-        _exit( 0 );
-    }
-
-    if ( pid > 0 )
-    {
-        int status = 0;
-
-        if ( waitpid( pid, &status, 0 ) == pid && WIFEXITED( status ) )
-        {
-            return WEXITSTATUS( status );
-        }
-    }
-
-    return -1;
+    bool ok;
+    ctx_init();
+    ok = parse_options( argc, argv );
+    ctx_cleanup();
+    return ok;
 }
 
 TEST test_exe_name( void )
@@ -102,7 +86,7 @@ TEST test_exe_name( void )
     ASSERT_STR_EQ( "cc", first( &g_ctx.mode ) );
     ctx_cleanup();
 
-    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 1, argv_dotexe ) );
+    ASSERT_FALSE( run_parse_options( 1, argv_dotexe ) );
 
     ctx_init();
     parse_options( 1, argv_trailing );
@@ -171,9 +155,9 @@ TEST test_target_mode_conflict( void )
         "-Wx,target=aarch64-linux-gnu"
     };
 
-    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 2, argv_diff_target ) );
-    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 2, argv_diff_mode ) );
-    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 3, argv_repeat_target ) );
+    ASSERT_FALSE( run_parse_options( 2, argv_diff_target ) );
+    ASSERT_FALSE( run_parse_options( 2, argv_diff_mode ) );
+    ASSERT_FALSE( run_parse_options( 3, argv_repeat_target ) );
 
     PASS();
 }
@@ -199,10 +183,10 @@ TEST test_command_prefix( void )
     ASSERT_EQ( 0, size( &g_ctx.mode ) );
     ctx_cleanup();
 
-    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 1, argv_bad_plain ) );
-    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 1, argv_bad_target ) );
-    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 1, argv_bad_short ) );
-    ASSERT_EQ( EXIT_FAILURE, run_expect_exit( 1, argv_bad_other ) );
+    ASSERT_FALSE( run_parse_options( 1, argv_bad_plain ) );
+    ASSERT_FALSE( run_parse_options( 1, argv_bad_target ) );
+    ASSERT_FALSE( run_parse_options( 1, argv_bad_short ) );
+    ASSERT_FALSE( run_parse_options( 1, argv_bad_other ) );
 
     PASS();
 }

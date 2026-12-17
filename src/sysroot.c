@@ -52,15 +52,14 @@ static bool sysroot_cache_file_cb( string * dir, void * udata )
     return true;
 }
 
-sysroot_archive_t sysroot_cache_file( void )
+bool sysroot_cache_file( sysroot_archive_t * archive )
 {
     string url = get_setting_expanded( "sysroot", "url" );
     string local = get_setting_expanded( "sysroot", "local" );
     string cache_dirs = get_setting_expanded( "settings", "cache" );
-    sysroot_archive_t archive;
 
-    init( &archive.basename );
-    init( &archive.path );
+    init( &archive->basename );
+    init( &archive->path );
 
     if ( size( &local ) > 0 )
     {
@@ -72,10 +71,10 @@ sysroot_archive_t sysroot_cache_file( void )
             cleanup( &url );
             cleanup( &local );
             cleanup( &cache_dirs );
-            exit( EXIT_FAILURE );
+            return false;
         }
 
-        push_fmt( &archive.basename, first( &local ) );
+        push_fmt( &archive->basename, first( &local ) );
     }
     else
     {
@@ -83,18 +82,18 @@ sysroot_archive_t sysroot_cache_file( void )
         char const * sep = strrpbrk( &url_span, "/\\" );
         char const * basename = sep ? sep + 1 : first( &url );
 
-        push_fmt( &archive.basename, basename );
+        push_fmt( &archive->basename, basename );
     }
 
-    if ( size( &archive.basename ) > 0 )
+    if ( size( &archive->basename ) > 0 )
     {
-        foreach( first( &cache_dirs ), ";", sysroot_cache_file_cb, &archive );
+        foreach( first( &cache_dirs ), ";", sysroot_cache_file_cb, archive );
     }
 
     cleanup( &url );
     cleanup( &local );
     cleanup( &cache_dirs );
-    return archive;
+    return true;
 }
 
 bool sysroot_verify_checksum( char const * archive, char const * expected )
@@ -120,7 +119,7 @@ bool sysroot_verify_checksum( char const * archive, char const * expected )
     if ( ( rc = lonesha256_file( sha256, archive ) ) )
     {
         SOLOG( ERR, "Error in lonesha256: %s", rc == 1 ? "Illegal Arguments" : ( rc == 2 ) ? "Could not open file" : "Read error" );
-        exit( EXIT_FAILURE );
+        return false;
     }
 
     sprintf( sha256_hex,
@@ -168,7 +167,7 @@ static bool run_sysroot_command( char const * key, string * command )
     return true;
 }
 
-void sysroot_archive_download( sysroot_archive_t * archive )
+bool sysroot_archive_download( sysroot_archive_t * archive )
 {
     string url;
     string dest;
@@ -176,7 +175,7 @@ void sysroot_archive_download( sysroot_archive_t * archive )
 
     if ( ! archive )
     {
-        return;
+        return false;
     }
 
     init( &dest );
@@ -211,7 +210,7 @@ void sysroot_archive_download( sysroot_archive_t * archive )
         cleanup( &dest );
         cleanup( &url );
         path_join( &archive->path, first( &archive->basename ) );
-        return;
+        return true;
     }
 
     if ( mkdir_p( first( &archive->path ), 0755 ) != 0 )
@@ -231,15 +230,14 @@ void sysroot_archive_download( sysroot_archive_t * archive )
     cleanup( &url );
 
     sysroot_archive_cleanup( archive );
-    *archive = sysroot_cache_file();
 
-    if ( size( &archive->basename ) > 0 )
+    if ( ! sysroot_cache_file( archive ) || size( &archive->basename ) > 0 )
     {
         SOLOG( ERR, "Attempted download of sysroot archive '%s' but file does not exist", first( &archive->basename ) );
         goto fail_cleanup_archive;
     }
 
-    return;
+    return true;
 
 fail:
     cleanup( &command );
@@ -247,10 +245,10 @@ fail:
     cleanup( &url );
 fail_cleanup_archive:
     sysroot_archive_cleanup( archive );
-    exit( EXIT_FAILURE );
+    return false;
 }
 
-void provision_sysroot( void )
+bool provision_sysroot( void )
 {
     sysroot_archive_t archive;
     string checksum_expected;
@@ -267,19 +265,22 @@ void provision_sysroot( void )
     {
         SOLOG( DEBUG, "sysroot.dir is not configured, skipping sysroot provisioning" );
         cleanup( &dir );
-        return;
+        return true;
     }
 
     if ( dir_readable( first( &dir ) ) )
     {
         cleanup( &dir );
-        return;
+        return true;
     }
 
     init( &base );
     init( &command );
 
-    archive = sysroot_cache_file();
+    if ( ! sysroot_cache_file( &archive ) )
+    {
+        goto fail;
+    }
 
     if ( size( &archive.path ) == 0 )
     {
@@ -290,9 +291,9 @@ void provision_sysroot( void )
     was_cached = ( size( &archive.basename ) == 0 );
     skip_checksum = g_ctx.dryrun && ! was_cached;
 
-    if ( ! was_cached )
+    if ( ! was_cached && ! sysroot_archive_download( &archive ) )
     {
-        sysroot_archive_download( &archive );
+        goto fail;
     }
 
     checksum_expected = get_setting_expanded( "sysroot", "checksum" );
@@ -320,18 +321,18 @@ void provision_sysroot( void )
             }
 
             sysroot_archive_cleanup( &archive );
-            archive = sysroot_cache_file();
 
-            if ( size( &archive.path ) == 0 )
+            if ( ! sysroot_cache_file( &archive ) || size( &archive.path ) == 0 )
             {
                 SOLOG( ERR, "Could not resolve sysroot archive path (check sysroot.url and settings.cache)" );
                 cleanup( &checksum_expected );
                 goto fail;
             }
 
-            if ( size( &archive.basename ) > 0 )
+            if ( size( &archive.basename ) > 0 && ! sysroot_archive_download( &archive ) )
             {
-                sysroot_archive_download( &archive );
+                cleanup( &checksum_expected );
+                goto fail;
             }
 
             checksum_ok = sysroot_verify_checksum( first( &archive.path ), first( &checksum_expected ) );
@@ -417,12 +418,12 @@ void provision_sysroot( void )
     cleanup( &base );
     cleanup( &dir );
     sysroot_archive_cleanup( &archive );
-    return;
+    return true;
 
 fail:
     cleanup( &command );
     cleanup( &base );
     cleanup( &dir );
     sysroot_archive_cleanup( &archive );
-    exit( EXIT_FAILURE );
+    return false;
 }

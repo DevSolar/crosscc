@@ -18,11 +18,12 @@ typedef struct
 
 /* Resolves the archive path for sysroot.url (or sysroot.local, if set)
  * within the configured settings.cache search path.
- * If an existing readable archive is found, returns it in .path with
- * an empty .basename. Otherwise returns the first cache directory in
- * .path and the archive filename in .basename.
+ * If an existing readable archive is found, sets out->path with
+ * an empty out->basename. Otherwise sets the first cache directory in
+ * out->path and the archive filename in out->basename.
+ * Returns false on invalid configuration (e.g. path separators in sysroot.local).
  */
-sysroot_archive_t sysroot_cache_file( void );
+bool sysroot_cache_file( sysroot_archive_t * out );
 
 /* Verifies the SHA-256 checksum of 'archive' against 'expected'
  * (hex-encoded). Returns true if 'expected' is NULL/empty or matches
@@ -30,10 +31,10 @@ sysroot_archive_t sysroot_cache_file( void );
  */
 bool sysroot_verify_checksum( char const * archive, char const * expected );
 
-/* Downloads the configured sysroot archive
- * Exits with EXIT_FAILURE on unrecoverable errors.
+/* Downloads the configured sysroot archive.
+ * Returns false on unrecoverable errors.
  */
-void sysroot_archive_download( sysroot_archive_t * archive );
+bool sysroot_archive_download( sysroot_archive_t * archive );
 
 /* Ensures the target sysroot is provisioned. If sysroot.dir is unset
  * or empty, skips provisioning cleanly (e.g. for host/system targets).
@@ -42,8 +43,8 @@ void sysroot_archive_download( sysroot_archive_t * archive );
  * re-downloading a corrupt cached archive once on mismatch), unpacks
  * into sysroot.base via settings.unpack, and runs sysroot.setup (if set).
  * Respects g_ctx.dryrun by logging actions without filesystem side
- * effects. Exits with EXIT_FAILURE on unrecoverable errors.
+ * effects. Returns false on unrecoverable errors.
  */
-void provision_sysroot( void );
+bool provision_sysroot( void );
 
 #endif

@@ -61,29 +61,6 @@ TEST test_sysroot_exists( void )
     PASS();
 }
 
-static int run_cache_file_expect_exit( void )
-{
-    pid_t pid = fork();
-
-    if ( pid == 0 )
-    {
-        sysroot_cache_file();
-        _exit( 0 );
-    }
-
-    if ( pid > 0 )
-    {
-        int status = 0;
-
-        if ( waitpid( pid, &status, 0 ) == pid && WIFEXITED( status ) )
-        {
-            return WEXITSTATUS( status );
-        }
-    }
-
-    return -1;
-}
-
 TEST test_sysroot_cache_file( void )
 {
     char const * dir1 = "test_cache_dir1_tmp";
@@ -105,7 +82,7 @@ TEST test_sysroot_cache_file( void )
 
     /* Missing sysroot.url and sysroot.local -> empty path and basename */
     set_setting( "settings.cache", "test_cache_dir1_tmp;test_cache_dir2_tmp" );
-    res = sysroot_cache_file();
+    ASSERT( sysroot_cache_file( &res ) );
     ASSERT_EQ( (size_t)0, size( &res.path ) );
     ASSERT_EQ( (size_t)0, size( &res.basename ) );
     cleanup( &res.path );
@@ -113,7 +90,7 @@ TEST test_sysroot_cache_file( void )
 
     /* Miss across cache dirs -> first dir in .path, URL basename in .basename */
     set_setting( "sysroot.url", "https://example.com/downloads/archive.tar.xz" );
-    res = sysroot_cache_file();
+    ASSERT( sysroot_cache_file( &res ) );
     ASSERT_STR_EQ( dir1, first( &res.path ) );
     ASSERT_STR_EQ( "archive.tar.xz", first( &res.basename ) );
     cleanup( &res.path );
@@ -124,7 +101,7 @@ TEST test_sysroot_cache_file( void )
     ASSERT( fh != NULL );
     fclose( fh );
 
-    res = sysroot_cache_file();
+    ASSERT( sysroot_cache_file( &res ) );
     ASSERT_STR_EQ( hit_file, first( &res.path ) );
     ASSERT_EQ( (size_t)0, size( &res.basename ) );
     cleanup( &res.path );
@@ -132,7 +109,7 @@ TEST test_sysroot_cache_file( void )
 
     /* sysroot.local overrides URL basename on miss and hit */
     set_setting( "sysroot.local", "custom.tgz" );
-    res = sysroot_cache_file();
+    ASSERT( sysroot_cache_file( &res ) );
     ASSERT_STR_EQ( dir1, first( &res.path ) );
     ASSERT_STR_EQ( "custom.tgz", first( &res.basename ) );
     cleanup( &res.path );
@@ -142,15 +119,17 @@ TEST test_sysroot_cache_file( void )
     ASSERT( fh != NULL );
     fclose( fh );
 
-    res = sysroot_cache_file();
+    ASSERT( sysroot_cache_file( &res ) );
     ASSERT_STR_EQ( local_file, first( &res.path ) );
     ASSERT_EQ( (size_t)0, size( &res.basename ) );
     cleanup( &res.path );
     cleanup( &res.basename );
 
-    /* sysroot.local with path separator exits with EXIT_FAILURE */
+    /* sysroot.local with path separator returns false */
     set_setting( "sysroot.local", "sub/custom.tgz" );
-    ASSERT_EQ( EXIT_FAILURE, run_cache_file_expect_exit() );
+    ASSERT_FALSE( sysroot_cache_file( &res ) );
+    cleanup( &res.path );
+    cleanup( &res.basename );
 
     ctx_cleanup();
 
@@ -160,29 +139,6 @@ TEST test_sysroot_cache_file( void )
     rmdir( dir2 );
 
     PASS();
-}
-
-static int run_verify_expect_exit( char const * archive, char const * expected )
-{
-    pid_t pid = fork();
-
-    if ( pid == 0 )
-    {
-        sysroot_verify_checksum( archive, expected );
-        _exit( 0 );
-    }
-
-    if ( pid > 0 )
-    {
-        int status = 0;
-
-        if ( waitpid( pid, &status, 0 ) == pid && WIFEXITED( status ) )
-        {
-            return WEXITSTATUS( status );
-        }
-    }
-
-    return -1;
 }
 
 TEST test_sysroot_verify_checksum( void )
@@ -217,33 +173,10 @@ TEST test_sysroot_verify_checksum( void )
 
     remove( tmp_file );
 
-    /* Missing file exits with EXIT_FAILURE */
-    ASSERT_EQ( EXIT_FAILURE, run_verify_expect_exit( "nonexistent_checksum_file.bin", abc_lower ) );
+    /* Missing file returns false */
+    ASSERT_FALSE( sysroot_verify_checksum( "nonexistent_checksum_file.bin", abc_lower ) );
 
     PASS();
-}
-
-static int run_provision_expect_exit( void )
-{
-    pid_t pid = fork();
-
-    if ( pid == 0 )
-    {
-        provision_sysroot();
-        _exit( 0 );
-    }
-
-    if ( pid > 0 )
-    {
-        int status = 0;
-
-        if ( waitpid( pid, &status, 0 ) == pid && WIFEXITED( status ) )
-        {
-            return WEXITSTATUS( status );
-        }
-    }
-
-    return -1;
 }
 
 TEST test_provision_sysroot_unset_or_empty_dir( void )
@@ -426,7 +359,7 @@ TEST test_provision_sysroot_errors( void )
     /* Missing sysroot.url and settings.cache (when sysroot.dir is set) -> EXIT_FAILURE */
     ctx_init();
     set_setting( "sysroot.dir", sub_dir );
-    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
+    ASSERT_FALSE( provision_sysroot() );
     ctx_cleanup();
 
     /* Cached archive with bad checksum -> EXIT_FAILURE */
@@ -441,7 +374,7 @@ TEST test_provision_sysroot_errors( void )
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
     set_setting( "sysroot.dir", sub_dir );
     set_setting( "sysroot.checksum", "0000000000000000000000000000000000000000000000000000000000000000" );
-    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
+    ASSERT_FALSE( provision_sysroot() );
     ctx_cleanup();
 
     /* Recreate cached archive for subsequent error-path tests */
@@ -455,7 +388,7 @@ TEST test_provision_sysroot_errors( void )
     set_setting( "settings.cache", cache_dir );
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
     set_setting( "sysroot.dir", sub_dir );
-    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
+    ASSERT_FALSE( provision_sysroot() );
     ctx_cleanup();
 
     /* Missing settings.unpack -> EXIT_FAILURE */
@@ -464,7 +397,7 @@ TEST test_provision_sysroot_errors( void )
     set_setting( "sysroot.url", "https://example.com/sysroot.tar.xz" );
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
-    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
+    ASSERT_FALSE( provision_sysroot() );
     ctx_cleanup();
 
     /* Failing settings.unpack -> EXIT_FAILURE */
@@ -474,7 +407,7 @@ TEST test_provision_sysroot_errors( void )
     set_setting( "sysroot.base", base_dir );
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
     set_setting( "settings.unpack", "false" );
-    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
+    ASSERT_FALSE( provision_sysroot() );
     ctx_cleanup();
 
     /* Failing sysroot.setup -> EXIT_FAILURE */
@@ -485,7 +418,7 @@ TEST test_provision_sysroot_errors( void )
     set_setting( "sysroot.dir", sub_dir );
     set_setting( "settings.unpack", "mkdir -p {sysroot.dir}" );
     set_setting( "sysroot.setup", "false" );
-    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
+    ASSERT_FALSE( provision_sysroot() );
     ctx_cleanup();
 
     rmdir( sub_dir );
@@ -593,7 +526,7 @@ TEST test_provision_sysroot_corrupt_cache_recovery( void )
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
     set_setting( "settings.unpack", "mkdir -p '{ARG:2}/sub'" );
 
-    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
+    ASSERT_FALSE( provision_sysroot() );
     ASSERT_EQ( false, dir_readable( sub_dir ) );
 
     fh = fopen( dl_log, "rb" );
@@ -616,7 +549,7 @@ TEST test_provision_sysroot_corrupt_cache_recovery( void )
     set_setting( "sysroot.dir", "{sysroot.base}/sub" );
     set_setting( "settings.unpack", "mkdir -p '{ARG:2}/sub'" );
 
-    ASSERT_EQ( EXIT_FAILURE, run_provision_expect_exit() );
+    ASSERT_FALSE( provision_sysroot() );
 
     fh = fopen( dl_log, "rb" );
     ASSERT( fh != NULL );

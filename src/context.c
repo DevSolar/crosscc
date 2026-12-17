@@ -29,8 +29,6 @@ void ctx_init( void )
     init( &g_ctx.command );
     init( &g_ctx.passthrough );
     init( &g_ctx.settings );
-
-    atexit( ctx_cleanup );
 }
 
 void ctx_cleanup( void )

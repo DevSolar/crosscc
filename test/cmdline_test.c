@@ -289,30 +289,14 @@ TEST test_cmdline_link_override( void )
     PASS();
 }
 
-static int run_build_cmdline_expect_exit( void )
+static bool run_build_cmdline( void )
 {
-    pid_t pid = fork();
-
-    if ( pid == 0 )
-    {
-        cmdline_t cmd;
-        cmdline_init( &cmd );
-        build_cmdline( &cmd );
-        cmdline_cleanup( &cmd );
-        _exit( 0 );
-    }
-
-    if ( pid > 0 )
-    {
-        int status = 0;
-
-        if ( waitpid( pid, &status, 0 ) == pid && WIFEXITED( status ) )
-        {
-            return WEXITSTATUS( status );
-        }
-    }
-
-    return -1;
+    cmdline_t cmd;
+    bool ok;
+    cmdline_init( &cmd );
+    ok = build_cmdline( &cmd );
+    cmdline_cleanup( &cmd );
+    return ok;
 }
 
 TEST test_cmdline_invalid_options_and_default_opt( void )
@@ -336,7 +320,7 @@ TEST test_cmdline_invalid_options_and_default_opt( void )
     push_fmt( &g_ctx.mode, "compiler-c" );
     push_fmt( &g_ctx.build, "binary" );
     set_setting( "compiler-c.binary", "my-gcc" );
-    ASSERT_EQ( EXIT_FAILURE, run_build_cmdline_expect_exit() );
+    ASSERT_FALSE( run_build_cmdline() );
     ctx_cleanup();
 
     /* Invalid optimize value exits with EXIT_FAILURE */
@@ -344,7 +328,7 @@ TEST test_cmdline_invalid_options_and_default_opt( void )
     push_fmt( &g_ctx.mode, "compiler-c" );
     push_fmt( &g_ctx.optimize, "flags" );
     set_setting( "compiler-c.binary", "my-gcc" );
-    ASSERT_EQ( EXIT_FAILURE, run_build_cmdline_expect_exit() );
+    ASSERT_FALSE( run_build_cmdline() );
     ctx_cleanup();
 
     /* Invalid link value exits with EXIT_FAILURE */
@@ -352,7 +336,7 @@ TEST test_cmdline_invalid_options_and_default_opt( void )
     push_fmt( &g_ctx.mode, "compiler-c" );
     push_fmt( &g_ctx.link, "bogus" );
     set_setting( "compiler-c.binary", "my-gcc" );
-    ASSERT_EQ( EXIT_FAILURE, run_build_cmdline_expect_exit() );
+    ASSERT_FALSE( run_build_cmdline() );
     ctx_cleanup();
 
     PASS();

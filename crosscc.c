@@ -46,7 +46,12 @@ int main( int argc, char * argv[] )
     bool env_log = init_log_level();
 
     ctx_init();
-    parse_options( argc, argv );
+
+    if ( ! parse_options( argc, argv ) )
+    {
+        rc = EXIT_FAILURE;
+        goto cleanup;
+    }
 
     if ( ! env_log )
     {
@@ -70,27 +75,43 @@ int main( int argc, char * argv[] )
     }
     else if ( g_ctx.info )
     {
-        load_ini();
+        if ( ! load_ini() )
+        {
+            rc = EXIT_FAILURE;
+            goto cleanup;
+        }
+
         list_targets();
     }
     else if ( g_ctx.xtract )
     {
-        load_ini();
-        list_links();
+        if ( ! load_ini() || ! list_links() )
+        {
+            rc = EXIT_FAILURE;
+            goto cleanup;
+        }
     }
     else
     {
         cmdline_t cmd;
-        load_ini();
-        resolve_mode();
-        load_target_ini();
-        provision_sysroot();
         cmdline_init( &cmd );
-        build_cmdline( &cmd );
+
+        if ( ! load_ini() ||
+             ! resolve_mode() ||
+             ! load_target_ini() ||
+             ! provision_sysroot() ||
+             ! build_cmdline( &cmd ) )
+        {
+            rc = EXIT_FAILURE;
+            cmdline_cleanup( &cmd );
+            goto cleanup;
+        }
+
         rc = execute_cmdline( &cmd );
         cmdline_cleanup( &cmd );
     }
 
+cleanup:
     ctx_cleanup();
     return rc;
 }

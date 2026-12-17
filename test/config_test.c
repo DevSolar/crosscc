@@ -483,37 +483,21 @@ TEST test_list_repo_targets( void )
     PASS();
 }
 
-static int run_resolve_mode_expect_exit( char const * mode )
+static bool run_resolve_mode( char const * mode )
 {
-    pid_t pid = fork();
+    bool ok;
+    ctx_init();
+    push_fmt( &g_ctx.config, "ini/config.ini" );
+    load_ini();
 
-    if ( pid == 0 )
+    if ( mode )
     {
-        ctx_init();
-        push_fmt( &g_ctx.config, "ini/config.ini" );
-        load_ini();
-
-        if ( mode )
-        {
-            push_fmt( &g_ctx.mode, mode );
-        }
-
-        resolve_mode();
-        ctx_cleanup();
-        _exit( 0 );
+        push_fmt( &g_ctx.mode, mode );
     }
 
-    if ( pid > 0 )
-    {
-        int status = 0;
-
-        if ( waitpid( pid, &status, 0 ) == pid && WIFEXITED( status ) )
-        {
-            return WEXITSTATUS( status );
-        }
-    }
-
-    return -1;
+    ok = resolve_mode();
+    ctx_cleanup();
+    return ok;
 }
 
 TEST test_resolve_mode( void )
@@ -533,44 +517,28 @@ TEST test_resolve_mode( void )
 
     ctx_cleanup();
 
-    ASSERT_EQ( EXIT_FAILURE, run_resolve_mode_expect_exit( "bogus" ) );
-    ASSERT_EQ( EXIT_FAILURE, run_resolve_mode_expect_exit( NULL ) );
+    ASSERT_FALSE( run_resolve_mode( "bogus" ) );
+    ASSERT_FALSE( run_resolve_mode( NULL ) );
 
     PASS();
 }
 
-static int run_load_target_expect_exit( char const * inifiles, char const * target )
+static bool run_load_target( char const * inifiles, char const * target )
 {
-    pid_t pid = fork();
+    string k, v;
+    bool ok;
 
-    if ( pid == 0 )
-    {
-        string k, v;
+    ctx_init();
+    init( &k );
+    init( &v );
+    push_fmt( &k, "settings.inifiles" );
+    push_fmt( &v, inifiles );
+    insert( &g_ctx.settings, k, v );
+    push_fmt( &g_ctx.target, target );
 
-        ctx_init();
-        init( &k );
-        init( &v );
-        push_fmt( &k, "settings.inifiles" );
-        push_fmt( &v, inifiles );
-        insert( &g_ctx.settings, k, v );
-        push_fmt( &g_ctx.target, target );
-
-        load_target_ini();
-        ctx_cleanup();
-        _exit( 0 );
-    }
-
-    if ( pid > 0 )
-    {
-        int status = 0;
-
-        if ( waitpid( pid, &status, 0 ) == pid && WIFEXITED( status ) )
-        {
-            return WEXITSTATUS( status );
-        }
-    }
-
-    return -1;
+    ok = load_target_ini();
+    ctx_cleanup();
+    return ok;
 }
 
 TEST test_settings_include( void )
@@ -663,8 +631,8 @@ TEST test_settings_include( void )
 
     ctx_cleanup();
 
-    ASSERT_EQ( EXIT_FAILURE, run_load_target_expect_exit( "test_inc1_tmp;test_inc2_tmp", "missing_inc" ) );
-    ASSERT_EQ( EXIT_FAILURE, run_load_target_expect_exit( "test_inc1_tmp", "cycle_tgt" ) );
+    ASSERT_FALSE( run_load_target( "test_inc1_tmp;test_inc2_tmp", "missing_inc" ) );
+    ASSERT_FALSE( run_load_target( "test_inc1_tmp", "cycle_tgt" ) );
 
     remove( f_cycle_inc );
     remove( f_cycle_tgt );
@@ -681,29 +649,13 @@ TEST test_settings_include( void )
     PASS();
 }
 
-static int run_list_links_expect_exit( void )
+static bool run_list_links( void )
 {
-    pid_t pid = fork();
-
-    if ( pid == 0 )
-    {
-        ctx_init();
-        list_links();
-        ctx_cleanup();
-        _exit( 0 );
-    }
-
-    if ( pid > 0 )
-    {
-        int status = 0;
-
-        if ( waitpid( pid, &status, 0 ) == pid && WIFEXITED( status ) )
-        {
-            return WEXITSTATUS( status );
-        }
-    }
-
-    return -1;
+    bool ok;
+    ctx_init();
+    ok = list_links();
+    ctx_cleanup();
+    return ok;
 }
 
 TEST test_list_links( void )
@@ -828,7 +780,7 @@ TEST test_list_links( void )
     ctx_cleanup();
 
     /* No configured modes -> exits with EXIT_FAILURE */
-    ASSERT_EQ( EXIT_FAILURE, run_list_links_expect_exit() );
+    ASSERT_FALSE( run_list_links() );
 
     remove( out_file );
     remove( f_xcc );

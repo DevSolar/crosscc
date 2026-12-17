@@ -8,11 +8,11 @@
 #include <ctype.h>
 #include <string.h>
 
-static void parse_bool( bool * dest, strspan_t span );
-static void parse_long( long * dest, strspan_t span );
-static void parse_string( string * dest, strspan_t span );
+static bool parse_bool( bool * dest, strspan_t span );
+static bool parse_long( long * dest, strspan_t span );
+static bool parse_string( string * dest, strspan_t span );
 
-static bool parse_option( string * option, void * unused );
+static bool parse_option( string * option, void * udata );
 
 static string exe_basename( char const * path )
 {
@@ -43,7 +43,7 @@ static string exe_basename( char const * path )
     return name;
 }
 
-void parse_options( int argc, char * argv[] )
+bool parse_options( int argc, char * argv[] )
 {
     /* Cannot rely on ready-made argv parsers like parg.h, as we need
      * to funnel all CrossCC options through -Wx,... and ignore all
@@ -87,7 +87,7 @@ void parse_options( int argc, char * argv[] )
                 else
                 {
                     SOLOG( ERR, "Invalid command name '%s'", first( &g_ctx.command ) );
-                    exit( EXIT_FAILURE );
+                    return false;
                 }
             }
         }
@@ -96,7 +96,7 @@ void parse_options( int argc, char * argv[] )
     if ( argc <= 1 || argv == NULL )
     {
         SOLOG( ERR, "No command line arguments to parse." );
-        return;
+        return true;
     }
 
     SOLOG( TRACE, "Parsing %d command line options", argc - 1 );
@@ -111,12 +111,13 @@ void parse_options( int argc, char * argv[] )
 
         if ( strncmp( argv[i], "-Wx,", 4 ) == 0 )
         {
+            bool ok = true;
             SOLOG( TRACE, "'%s': CrossCC option", argv[i] );
 
-            if ( foreach( argv[i] + 4, ",", parse_option, NULL ) <= 0 )
+            if ( foreach( argv[i] + 4, ",", parse_option, &ok ) <= 0 || ! ok )
             {
                 SOLOG( ERR, "Failed to parse options from '%s'", argv[i] );
-                exit( EXIT_FAILURE );
+                return false;
             }
         }
         else
@@ -128,21 +129,23 @@ void parse_options( int argc, char * argv[] )
             push( &g_ctx.passthrough, arg );
         }
     }
+
+    return true;
 }
 
-static void parse_bool( bool * dest, strspan_t span )
+static bool parse_bool( bool * dest, strspan_t span )
 {
     size_t len;
 
     if ( ! dest )
     {
-        return;
+        return true;
     }
 
     if ( ! span.begin || span.begin >= span.end )
     {
         *dest = true;
-        return;
+        return true;
     }
 
     len = (size_t)( span.end - span.begin );
@@ -166,6 +169,8 @@ static void parse_bool( bool * dest, strspan_t span )
         SOLOG( WARN, "Unrecognized boolean value '%.*s', defaulting to true", (int)len, span.begin );
         *dest = true;
     }
+
+    return true;
 }
 
 /* While using 'long' as type, the only currently supported option is
@@ -173,14 +178,14 @@ static void parse_bool( bool * dest, strspan_t span )
  * not do a proper string-to-long here, but consider anything beyond
  * one digit an error.
  */
-static void parse_long( long * dest, strspan_t span )
+static bool parse_long( long * dest, strspan_t span )
 {
     char const * p = span.begin;
 
     if ( ! span.begin || span.begin >= span.end )
     {
         *dest = 2;
-        return;
+        return true;
     }
 
     *dest = 0;
@@ -195,12 +200,14 @@ static void parse_long( long * dest, strspan_t span )
         else
         {
             SOLOG( WARN, "Option value '%.*s' not numerical", (size_t)( span.end - span.begin ), span.begin );
-            return;
+            return true;
         }
     }
+
+    return true;
 }
 
-static void parse_string( string * dest, strspan_t span )
+static bool parse_string( string * dest, strspan_t span )
 {
     if ( ( dest == &g_ctx.target || dest == &g_ctx.mode ) && size( dest ) > 0 )
     {
@@ -210,26 +217,28 @@ static void parse_string( string * dest, strspan_t span )
         if ( size( dest ) == len && strncmp( first( dest ), span.begin, len ) == 0 )
         {
             SOLOG( WARN, "Option '%s' already set to '%s'", name, first( dest ) );
-            return;
+            return true;
         }
 
         SOLOG( ERR, "Option '%s' already set to '%s', cannot change to '%.*s'",
                name, first( dest ), (int)len, span.begin );
-        exit( EXIT_FAILURE );
+        return false;
     }
 
     clear( dest );
     push_n( dest, span.begin, (size_t)( span.end - span.begin ) );
+    return true;
 }
 
-static bool parse_option( string * option, void * unused )
+static bool parse_option( string * option, void * udata )
 {
+    bool * ok = (bool *)udata;
     strspan_t span;
-    (void)unused;
 
     if ( option == NULL || size( option ) == 0 || first( option ) == NULL )
     {
         SOLOG( ERR, "Option is NULL / empty" );
+        *ok = false;
         return false;
     }
 
@@ -256,12 +265,17 @@ static bool parse_option( string * option, void * unused )
                 } \
             } \
             span.end = end( option ); \
-            parse_ ## type( &g_ctx.name, span ); \
+            if ( ! parse_ ## type( &g_ctx.name, span ) ) \
+            { \
+                *ok = false; \
+                return false; \
+            } \
             break;
         OPTIONS( X )
 #undef X
         default:
             SOLOG( ERR, "Option '%s' invalid", first( option ) );
+            *ok = false;
             return false;
     }
 

@@ -403,18 +403,16 @@ end:
 }
 
 /* Parse .ini file into global context settings */
-static void parse( char const * filename )
+static bool parse( char const * filename )
 {
-    if ( ! parse_into( filename, &g_ctx.settings, 0 ) )
-    {
-        exit( EXIT_FAILURE );
-    }
+    return parse_into( filename, &g_ctx.settings, 0 );
 }
 
 /* Determine main .ini file, parse */
-void load_ini( void )
+bool load_ini( void )
 {
     string ini_file;
+    bool ok;
 
     if ( size( &g_ctx.config ) > 0 )
     {
@@ -454,22 +452,23 @@ void load_ini( void )
     {
         SOLOG( ERR, "Configuration file '%s' not found.", first( &ini_file ) );
         cleanup( &ini_file );
-        exit( EXIT_FAILURE );
+        return false;
     }
 
     SOLOG( INFO, "Using main configuration file '%s'.", first( &ini_file ) );
-    parse( first( &ini_file ) );
+    ok = parse( first( &ini_file ) );
     cleanup( &ini_file );
+    return ok;
 }
 
-void resolve_mode( void )
+bool resolve_mode( void )
 {
     string * mapped;
 
     if ( size( &g_ctx.mode ) == 0 )
     {
         SOLOG( ERR, "No mode specified." );
-        exit( EXIT_FAILURE );
+        return false;
     }
 
     mapped = get_setting( "modes", first( &g_ctx.mode ) );
@@ -477,12 +476,13 @@ void resolve_mode( void )
     if ( mapped == NULL || size( mapped ) == 0 )
     {
         SOLOG( ERR, "Invalid mode '%s'.", first( &g_ctx.mode ) );
-        exit( EXIT_FAILURE );
+        return false;
     }
 
     clear( &g_ctx.mode );
     push_fmt( &g_ctx.mode, *mapped );
     SOLOG( TRACE, "Mapped mode to '%s'", first( &g_ctx.mode ) );
+    return true;
 }
 
 /* Parse target .ini file */
@@ -503,10 +503,11 @@ static bool load_target_ini_cb( string * dir, void * udata )
     return size( ini_file ) == 0;
 }
 
-void load_target_ini( void )
+bool load_target_ini( void )
 {
     string inifiles;
     string ini_file;
+    bool ok = false;
 
     if ( size( &g_ctx.target ) > 0 )
     {
@@ -517,23 +518,21 @@ void load_target_ini( void )
 
         if ( size( &ini_file ) > 0 )
         {
-            parse( first( &ini_file ) );
+            ok = parse( first( &ini_file ) );
         }
         else
         {
             SOLOG( ERR, "'%s.ini' not found in any of '%s'.", first( &g_ctx.target ), first( &inifiles ) );
-            cleanup( &ini_file );
-            cleanup( &inifiles );
-            exit( EXIT_FAILURE );
         }
 
         cleanup( &ini_file );
         cleanup( &inifiles );
+        return ok;
     }
     else
     {
         SOLOG( ERR, "No target specified." );
-        exit( EXIT_FAILURE );
+        return false;
     }
 }
 
@@ -743,7 +742,7 @@ static int cmp_mode_entry( void const * lhs, void const * rhs )
     return strcmp( first( &a->name ), first( &b->name ) );
 }
 
-void list_links( void )
+bool list_links( void )
 {
     vec( mode_entry_t ) modes;
     map( string, string ) targets;
@@ -774,7 +773,7 @@ void list_links( void )
     {
         SOLOG( ERR, "No modes configured." );
         cleanup( &modes );
-        exit( EXIT_FAILURE );
+        return false;
     }
 
     if ( size( &modes ) > 1 )
@@ -862,4 +861,5 @@ void list_links( void )
     cleanup( &targets );
     cleanup( &inifiles );
     cleanup( &modes );
+    return true;
 }

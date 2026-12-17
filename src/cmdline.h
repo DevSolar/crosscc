@@ -11,8 +11,10 @@ typedef struct
     vec( string ) bg_env;
 } cmdline_t;
 
+#include <stdbool.h>
+
 void cmdline_init( cmdline_t * cmd );
 void cmdline_cleanup( cmdline_t * cmd );
-void build_cmdline( cmdline_t * cmd );
+bool build_cmdline( cmdline_t * cmd );
 
 #endif

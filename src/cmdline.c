@@ -153,13 +153,14 @@ static string resolve_binary( char const * section )
     return resolved;
 }
 
-static void append_flags( cmdline_t * cmd, vec( string ) * list, char const * section, char const * key )
+static bool append_flags( cmdline_t * cmd, vec( string ) * list, char const * section, char const * key )
 {
     string val;
+    (void)cmd;
 
     if ( ! section || ! *section || ! key || ! *key )
     {
-        return;
+        return true;
     }
 
     val = get_setting_expanded( section, key );
@@ -170,22 +171,22 @@ static void append_flags( cmdline_t * cmd, vec( string ) * list, char const * se
         {
             SOLOG( ERR, "Failed to parse [%s].%s: '%s'", section, key, first( &val ) );
             cleanup( &val );
-            cmdline_cleanup( cmd );
-            exit( EXIT_FAILURE );
+            return false;
         }
     }
 
     cleanup( &val );
+    return true;
 }
 
-static void append_mode_flags( cmdline_t * cmd, vec( string ) * list, char const * supermode, char const * mode, char const * key )
+static bool append_mode_flags( cmdline_t * cmd, vec( string ) * list, char const * supermode, char const * mode, char const * key )
 {
-    if ( supermode && *supermode )
+    if ( supermode && *supermode && ! append_flags( cmd, list, supermode, key ) )
     {
-        append_flags( cmd, list, supermode, key );
+        return false;
     }
 
-    append_flags( cmd, list, mode, key );
+    return append_flags( cmd, list, mode, key );
 }
 
 static bool needs_runner( char const * supermode, char const * mode )
@@ -211,7 +212,7 @@ static bool needs_runner( char const * supermode, char const * mode )
     return result;
 }
 
-void build_cmdline( cmdline_t * cmd )
+bool build_cmdline( cmdline_t * cmd )
 {
     char const * mode;
     string * sm;
@@ -221,14 +222,13 @@ void build_cmdline( cmdline_t * cmd )
 
     if ( ! cmd )
     {
-        return;
+        return false;
     }
 
     if ( size( &g_ctx.mode ) == 0 )
     {
         SOLOG( ERR, "No mode specified for build_cmdline()." );
-        cmdline_cleanup( cmd );
-        exit( EXIT_FAILURE );
+        return false;
     }
 
     mode = first( &g_ctx.mode );
@@ -245,12 +245,15 @@ void build_cmdline( cmdline_t * cmd )
         {
             SOLOG( ERR, "[runner].binary is not configured" );
             cleanup( &runner_bin );
-            cmdline_cleanup( cmd );
-            exit( EXIT_FAILURE );
+            return false;
         }
 
         push( &cmd->args, runner_bin );
-        append_flags( cmd, &cmd->args, "runner", "flags" );
+
+        if ( ! append_flags( cmd, &cmd->args, "runner", "flags" ) )
+        {
+            return false;
+        }
     }
 
     /* 2. Resolved tool binary */
@@ -260,14 +263,16 @@ void build_cmdline( cmdline_t * cmd )
     {
         SOLOG( ERR, "[%s].binary is not configured", mode );
         cleanup( &tool_bin );
-        cmdline_cleanup( cmd );
-        exit( EXIT_FAILURE );
+        return false;
     }
 
     push( &cmd->args, tool_bin );
 
     /* 3. Supermode flags & 4. Mode flags */
-    append_mode_flags( cmd, &cmd->args, supermode, mode, "flags" );
+    if ( ! append_mode_flags( cmd, &cmd->args, supermode, mode, "flags" ) )
+    {
+        return false;
+    }
 
     /* 5. Build mode flags (debug / release) */
     if ( size( &g_ctx.build ) > 0 )
@@ -277,20 +282,23 @@ void build_cmdline( cmdline_t * cmd )
         if ( stricmp( build, "debug" ) == 0 )
         {
             /* [runner].debug is reserved for mode=debugger, not mode=runner */
-            if ( ! str_eq( &g_ctx.mode, "runner" ) )
+            if ( ! str_eq( &g_ctx.mode, "runner" ) &&
+                 ! append_mode_flags( cmd, &cmd->args, supermode, mode, "debug" ) )
             {
-                append_mode_flags( cmd, &cmd->args, supermode, mode, "debug" );
+                return false;
             }
         }
         else if ( stricmp( build, "release" ) == 0 )
         {
-            append_mode_flags( cmd, &cmd->args, supermode, mode, "release" );
+            if ( ! append_mode_flags( cmd, &cmd->args, supermode, mode, "release" ) )
+            {
+                return false;
+            }
         }
         else
         {
             SOLOG( ERR, "Invalid build option '%s' (expected 'debug' or 'release')", build );
-            cmdline_cleanup( cmd );
-            exit( EXIT_FAILURE );
+            return false;
         }
     }
 
@@ -301,30 +309,35 @@ void build_cmdline( cmdline_t * cmd )
 
         if ( stricmp( opt, "speed" ) == 0 )
         {
-            append_mode_flags( cmd, &cmd->args, supermode, mode, "speed" );
+            if ( ! append_mode_flags( cmd, &cmd->args, supermode, mode, "speed" ) )
+            {
+                return false;
+            }
         }
         else if ( stricmp( opt, "size" ) == 0 )
         {
-            append_mode_flags( cmd, &cmd->args, supermode, mode, "size" );
+            if ( ! append_mode_flags( cmd, &cmd->args, supermode, mode, "size" ) )
+            {
+                return false;
+            }
         }
         else if ( stricmp( opt, "default" ) != 0 )
         {
             SOLOG( ERR, "Invalid optimize option '%s' (expected 'speed', 'size', or 'default')", opt );
-            cmdline_cleanup( cmd );
-            exit( EXIT_FAILURE );
+            return false;
         }
     }
 
     /* 7. Sanitizer flags */
-    if ( g_ctx.sanitize )
+    if ( g_ctx.sanitize && ! append_mode_flags( cmd, &cmd->args, supermode, mode, "sanitize" ) )
     {
-        append_mode_flags( cmd, &cmd->args, supermode, mode, "sanitize" );
+        return false;
     }
 
     /* 8. Profiling flags */
-    if ( g_ctx.profile )
+    if ( g_ctx.profile && ! append_mode_flags( cmd, &cmd->args, supermode, mode, "profile" ) )
     {
-        append_mode_flags( cmd, &cmd->args, supermode, mode, "profile" );
+        return false;
     }
 
     /* 9. Linkage flags (static / shared) */
@@ -352,18 +365,25 @@ void build_cmdline( cmdline_t * cmd )
         {
             if ( stricmp( link, "static" ) == 0 )
             {
-                append_mode_flags( cmd, &cmd->args, supermode, mode, "static" );
+                if ( ! append_mode_flags( cmd, &cmd->args, supermode, mode, "static" ) )
+                {
+                    cleanup( &sys_link );
+                    return false;
+                }
             }
             else if ( stricmp( link, "shared" ) == 0 )
             {
-                append_mode_flags( cmd, &cmd->args, supermode, mode, "shared" );
+                if ( ! append_mode_flags( cmd, &cmd->args, supermode, mode, "shared" ) )
+                {
+                    cleanup( &sys_link );
+                    return false;
+                }
             }
             else
             {
                 SOLOG( ERR, "Invalid link option '%s' (expected 'static' or 'shared')", link );
                 cleanup( &sys_link );
-                cmdline_cleanup( cmd );
-                exit( EXIT_FAILURE );
+                return false;
             }
         }
 
@@ -381,17 +401,22 @@ void build_cmdline( cmdline_t * cmd )
     }
 
     /* 11. Post flags */
-    append_mode_flags( cmd, &cmd->args, supermode, mode, "post_flags" );
-
-    /* 12. Environment variables */
-    append_flags( cmd, &cmd->env, "sysroot", "env" );
-
-    if ( use_runner )
+    if ( ! append_mode_flags( cmd, &cmd->args, supermode, mode, "post_flags" ) ||
+         ! append_flags( cmd, &cmd->env, "sysroot", "env" ) )
     {
-        append_flags( cmd, &cmd->env, "runner", "env" );
+        return false;
     }
 
-    append_mode_flags( cmd, &cmd->env, supermode, mode, "env" );
+    /* 12. Environment variables */
+    if ( use_runner && ! append_flags( cmd, &cmd->env, "runner", "env" ) )
+    {
+        return false;
+    }
+
+    if ( ! append_mode_flags( cmd, &cmd->env, supermode, mode, "env" ) )
+    {
+        return false;
+    }
 
     /* 13. Background runner for mode=debugger when [runner].debug is configured */
     if ( str_eq( &g_ctx.mode, "debugger" ) )
@@ -407,19 +432,22 @@ void build_cmdline( cmdline_t * cmd )
                 SOLOG( ERR, "[runner].binary is not configured" );
                 cleanup( &runner_bin );
                 cleanup( &runner_debug );
-                cmdline_cleanup( cmd );
-                exit( EXIT_FAILURE );
+                return false;
             }
 
             push( &cmd->bg_args, runner_bin );
-            append_flags( cmd, &cmd->bg_args, "runner", "flags" );
+
+            if ( ! append_flags( cmd, &cmd->bg_args, "runner", "flags" ) )
+            {
+                cleanup( &runner_debug );
+                return false;
+            }
 
             if ( foreach( first( &runner_debug ), " \t", collect_token_cb, &cmd->bg_args ) < 0 )
             {
                 SOLOG( ERR, "Failed to parse [runner].debug: '%s'", first( &runner_debug ) );
                 cleanup( &runner_debug );
-                cmdline_cleanup( cmd );
-                exit( EXIT_FAILURE );
+                return false;
             }
 
             for ( size_t i = 0; i < size( &g_ctx.passthrough ); ++i )
@@ -431,11 +459,17 @@ void build_cmdline( cmdline_t * cmd )
                 push( &cmd->bg_args, copy );
             }
 
-            append_flags( cmd, &cmd->bg_args, "runner", "post_flags" );
-            append_flags( cmd, &cmd->bg_env, "sysroot", "env" );
-            append_flags( cmd, &cmd->bg_env, "runner", "env" );
+            if ( ! append_flags( cmd, &cmd->bg_args, "runner", "post_flags" ) ||
+                 ! append_flags( cmd, &cmd->bg_env, "sysroot", "env" ) ||
+                 ! append_flags( cmd, &cmd->bg_env, "runner", "env" ) )
+            {
+                cleanup( &runner_debug );
+                return false;
+            }
         }
 
         cleanup( &runner_debug );
     }
+
+    return true;
 }
