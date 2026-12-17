@@ -547,6 +547,16 @@ TEST test_str_ends_with( void )
     init( &s );
 
     push_fmt( &s, "crosscc.INI" );
+    ASSERT( str_eq( &s, "crosscc.INI" ) );
+    ASSERT( ! str_eq( &s, "crosscc.ini" ) );
+    ASSERT( ! str_eq( NULL, "crosscc.INI" ) );
+    ASSERT( ! str_eq( &s, NULL ) );
+    ASSERT( str_starts_with( &s, "cross" ) );
+    ASSERT( ! str_starts_with( &s, "CROSS" ) );
+    ASSERT( ! str_starts_with( &s, "longer_than_crosscc.INI" ) );
+    ASSERT( str_starts_with( &s, "" ) );
+    ASSERT( ! str_starts_with( NULL, "cross" ) );
+    ASSERT( ! str_starts_with( &s, NULL ) );
     ASSERT( str_ends_with( &s, ".INI" ) );
     ASSERT( ! str_ends_with( &s, ".ini" ) );
     ASSERT( str_ends_with_ci( &s, ".ini" ) );

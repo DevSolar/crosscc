@@ -277,7 +277,7 @@ void build_cmdline( cmdline_t * cmd )
         if ( stricmp( build, "debug" ) == 0 )
         {
             /* [runner].debug is reserved for mode=debugger, not mode=runner */
-            if ( strcmp( mode, "runner" ) != 0 )
+            if ( ! str_eq( &g_ctx.mode, "runner" ) )
             {
                 append_mode_flags( cmd, &cmd->args, supermode, mode, "debug" );
             }
@@ -394,7 +394,7 @@ void build_cmdline( cmdline_t * cmd )
     append_mode_flags( cmd, &cmd->env, supermode, mode, "env" );
 
     /* 13. Background runner for mode=debugger when [runner].debug is configured */
-    if ( strcmp( mode, "debugger" ) == 0 )
+    if ( str_eq( &g_ctx.mode, "debugger" ) )
     {
         string runner_debug = get_setting_expanded( "runner", "debug" );
 

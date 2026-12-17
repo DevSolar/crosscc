@@ -120,6 +120,29 @@ static bool str_ends_with_impl( string const * str, char const * suffix, bool ci
     return ci ? ( stricmp( tail, suffix ) == 0 ) : ( strcmp( tail, suffix ) == 0 );
 }
 
+bool str_eq( string const * str, char const * rhs )
+{
+    if ( ! str || ! rhs )
+    {
+        return false;
+    }
+
+    return strcmp( first( str ), rhs ) == 0;
+}
+
+bool str_starts_with( string const * str, char const * prefix )
+{
+    size_t plen;
+
+    if ( ! str || ! prefix )
+    {
+        return false;
+    }
+
+    plen = strlen( prefix );
+    return size( str ) >= plen && strncmp( first( str ), prefix, plen ) == 0;
+}
+
 bool str_ends_with( string const * str, char const * suffix )
 {
     return str_ends_with_impl( str, suffix, false );

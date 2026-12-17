@@ -18,7 +18,9 @@ int stricmp( char const * lhs, char const * rhs );
 int strnicmp( char const * lhs, char const * rhs, size_t n );
 /* case-insensitive numeric compare */
 int strvicmp( char const * lhs, char const * rhs );
-/* returns true if 'str' ends with 'suffix' (case-sensitive / case-insensitive) */
+/* returns true if 'str' equals 'rhs', starts with 'prefix', or ends with 'suffix' */
+bool str_eq( string const * str, char const * rhs );
+bool str_starts_with( string const * str, char const * prefix );
 bool str_ends_with( string const * str, char const * suffix );
 bool str_ends_with_ci( string const * str, char const * suffix );
 

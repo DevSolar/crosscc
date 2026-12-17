@@ -378,7 +378,7 @@ static bool parse_into( char const * filename, map( string, string ) * settings,
                     goto end;
                 }
 
-                if ( strcmp( first( &section ), "settings" ) == 0 && strcmp( first( &line ), "include" ) == 0 )
+                if ( str_eq( &section, "settings" ) && str_eq( &line, "include" ) )
                 {
                     if ( ! process_includes( settings, depth ) )
                     {
@@ -755,7 +755,7 @@ void list_links( void )
 
     for_each( &g_ctx.settings, key, val )
     {
-        if ( size( key ) > 6 && strncmp( first( key ), "modes.", 6 ) == 0 && size( val ) > 0 )
+        if ( size( key ) > 6 && str_starts_with( key, "modes." ) && size( val ) > 0 )
         {
             mode_entry_t entry;
             init( &entry.name );
