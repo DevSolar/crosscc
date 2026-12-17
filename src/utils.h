@@ -18,6 +18,9 @@ int stricmp( char const * lhs, char const * rhs );
 int strnicmp( char const * lhs, char const * rhs, size_t n );
 /* case-insensitive numeric compare */
 int strvicmp( char const * lhs, char const * rhs );
+/* returns true if 'str' ends with 'suffix' (case-sensitive / case-insensitive) */
+bool str_ends_with( string const * str, char const * suffix );
+bool str_ends_with_ci( string const * str, char const * suffix );
 
 /* return pointer to last appearance of any character in c in span,
  * or NULL if none of the characters in c are found in c

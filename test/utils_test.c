@@ -541,6 +541,24 @@ TEST test_path_join( void )
     PASS();
 }
 
+TEST test_str_ends_with( void )
+{
+    string s;
+    init( &s );
+
+    push_fmt( &s, "crosscc.INI" );
+    ASSERT( str_ends_with( &s, ".INI" ) );
+    ASSERT( ! str_ends_with( &s, ".ini" ) );
+    ASSERT( str_ends_with_ci( &s, ".ini" ) );
+    ASSERT( ! str_ends_with( &s, "longer_than_crosscc.INI" ) );
+    ASSERT( str_ends_with( &s, "" ) );
+    ASSERT( ! str_ends_with( NULL, ".ini" ) );
+    ASSERT( ! str_ends_with( &s, NULL ) );
+
+    cleanup( &s );
+    PASS();
+}
+
 SUITE( utils_suite )
 {
     RUN_TEST( test_stricmp );
@@ -549,6 +567,7 @@ SUITE( utils_suite )
     RUN_TEST( test_file_readable );
     RUN_TEST( test_dir_readable );
     RUN_TEST( test_path_join );
+    RUN_TEST( test_str_ends_with );
     RUN_TEST( test_rtrim_str );
     RUN_TEST( test_ltrim );
     RUN_TEST( test_ltrim_str );

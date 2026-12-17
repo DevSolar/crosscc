@@ -210,8 +210,6 @@ static bool parse_into( char const * filename, map( string, string ) * settings,
 
 static void build_ini_path( string * out, string const * dir, char const * subdir, char const * name )
 {
-    size_t nlen = strlen( name );
-
     clear( out );
 
     if ( dir && size( dir ) > 0 )
@@ -222,7 +220,7 @@ static void build_ini_path( string * out, string const * dir, char const * subdi
     path_join( out, subdir );
     path_join( out, name );
 
-    if ( nlen < 4 || strcmp( name + nlen - 4, ".ini" ) != 0 )
+    if ( ! str_ends_with( out, ".ini" ) )
     {
         push_fmt( out, ".ini" );
     }
@@ -548,14 +546,17 @@ static bool list_targets_cb( string * dir, void * udata )
     if ( d )
     {
         struct dirent * ent;
+        string name;
         string path;
+        init( &name );
         init( &path );
 
         while ( ( ent = readdir( d ) ) != NULL )
         {
-            size_t nlen = strlen( ent->d_name );
+            clear( &name );
+            push_fmt( &name, ent->d_name );
 
-            if ( nlen > 4 && strcmp( ent->d_name + nlen - 4, ".ini" ) == 0 )
+            if ( size( &name ) > 4 && str_ends_with( &name, ".ini" ) )
             {
                 clear( &path );
 
@@ -564,13 +565,13 @@ static bool list_targets_cb( string * dir, void * udata )
                     push_fmt( &path, *dir );
                 }
 
-                path_join( &path, ent->d_name );
+                path_join( &path, first( &name ) );
 
                 if ( file_readable( first( &path ) ) )
                 {
                     string target;
                     init( &target );
-                    push_n( &target, ent->d_name, nlen - 4 );
+                    push_n( &target, first( &name ), size( &name ) - 4 );
 
                     if ( get( targets, first( &target ) ) == NULL )
                     {
@@ -591,6 +592,7 @@ static bool list_targets_cb( string * dir, void * udata )
             }
         }
 
+        cleanup( &name );
         cleanup( &path );
         closedir( d );
     }

@@ -25,7 +25,6 @@ static string exe_basename( char const * path )
         strspan_t span;
         char const * sep;
         char const * base;
-        size_t len;
 
         span.begin = path;
         span.end = path + strlen( path );
@@ -33,12 +32,11 @@ static string exe_basename( char const * path )
         base = sep ? sep + 1 : path;
 
         push_fmt( &name, base );
-        len = size( &name );
 
         /* strip ".exe" case-insensitively (Windows) */
-        if ( len > 4 && stricmp( first( &name ) + len - 4, ".exe" ) == 0 )
+        if ( size( &name ) > 4 && str_ends_with_ci( &name, ".exe" ) )
         {
-            erase_n( &name, len - 4, 4 );
+            erase_n( &name, size( &name ) - 4, 4 );
         }
     }
 

@@ -97,6 +97,39 @@ int strvicmp( char const * lhs, char const * rhs )
     }
 }
 
+static bool str_ends_with_impl( string const * str, char const * suffix, bool ci )
+{
+    size_t slen;
+    size_t flen;
+    char const * tail;
+
+    if ( ! str || ! suffix )
+    {
+        return false;
+    }
+
+    slen = size( str );
+    flen = strlen( suffix );
+
+    if ( slen < flen )
+    {
+        return false;
+    }
+
+    tail = first( str ) + slen - flen;
+    return ci ? ( stricmp( tail, suffix ) == 0 ) : ( strcmp( tail, suffix ) == 0 );
+}
+
+bool str_ends_with( string const * str, char const * suffix )
+{
+    return str_ends_with_impl( str, suffix, false );
+}
+
+bool str_ends_with_ci( string const * str, char const * suffix )
+{
+    return str_ends_with_impl( str, suffix, true );
+}
+
 char * strrpbrk( strspan_t * span, char const * c )
 {
     SOLOG( TRACE, "strrpbrk( %p, \"%s\" )", (void *)span, c ? c : "(null)" );
@@ -574,6 +607,7 @@ static bool file_readable_exe( string * path )
     }
 
     if ( size( path ) < 4 || stricmp( first( path ) + size( path ) - 4, ".exe" ) != 0 )
+    if ( ! str_ends_with_ci( path, ".exe" ) )
     {
         push_fmt( path, ".exe" );
 
