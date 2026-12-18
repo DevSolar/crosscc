@@ -1,6 +1,9 @@
 #include "context.h"
 
+#include "expand.h"
 #include "support/solog.h"
+
+#include <stdarg.h>
 
 context_t g_ctx = { 0 };
 static bool g_ctx_initialized = false;
@@ -84,4 +87,53 @@ void help( void )
     printf( "  %c[%s]%*s%s\n", initial, &(#name[1]), (int)( 11 - sizeof( #name ) ), "", desc );
     OPTIONS( X )
 #undef X
+}
+
+string * get_setting( char const * section, char const * key )
+{
+    string * value = NULL;
+
+    if ( ( section && *section ) || ( key && *key ) )
+    {
+        string full_key;
+        init( &full_key );
+
+        if ( section && *section )
+        {
+            push_fmt( &full_key, section );
+
+            if ( key && *key )
+            {
+                push_fmt( &full_key, "." );
+            }
+        }
+
+        if ( key && *key )
+        {
+            push_fmt( &full_key, key );
+        }
+
+        value = get( &g_ctx.settings, first( &full_key ) );
+        cleanup( &full_key );
+    }
+
+    return value;
+}
+
+string get_setting_expanded( char const * section, char const * key, ... )
+{
+    string * val_ref;
+    string value;
+    init( &value );
+
+    if ( ( val_ref = get_setting( section, key ) ) && size( val_ref ) > 0 )
+    {
+        va_list ap;
+        push_fmt( &value, first( val_ref ) );
+        va_start( ap, key );
+        vexpand( &value, ap );
+        va_end( ap );
+    }
+
+    return value;
 }

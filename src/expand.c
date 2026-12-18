@@ -1,5 +1,7 @@
 #include "expand.h"
 
+#include "context.h"
+#include "filesystem.h"
 #include "utils.h"
 #include "support/solog.h"
 

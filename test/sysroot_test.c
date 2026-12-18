@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "support/greatest.h"
 #include "context.h"
+#include "filesystem.h"
 #include "sysroot.h"
 #include "utils.h"
 

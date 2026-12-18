@@ -2,6 +2,7 @@
 #include "support/greatest.h"
 #include "config.h"
 #include "context.h"
+#include "targets.h"
 #include "utils.h"
 
 #include <sys/stat.h>

@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <stdio.h>
 
+#include "filesystem.h"
 #include "support/greatest.h"
 #include "utils.h"
 

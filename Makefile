@@ -38,8 +38,10 @@ MODULES = src/cmdline \
           src/context \
           src/execute \
           src/expand \
+          src/filesystem \
           src/options \
           src/sysroot \
+          src/targets \
           src/utils
 
 TEST_MODULES = test/cmdline_test \

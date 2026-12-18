@@ -13,6 +13,7 @@
 #include "sysroot.h"
 #include "cmdline.h"
 #include "execute.h"
+#include "targets.h"
 #include "utils.h"
 
 #include <stdlib.h>

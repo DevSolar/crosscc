@@ -1,6 +1,7 @@
 #include "sysroot.h"
 
 #include "context.h"
+#include "filesystem.h"
 #include "utils.h"
 
 #define LONESHA256_STATIC
