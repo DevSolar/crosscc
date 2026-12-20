@@ -99,6 +99,22 @@ bool parse_options( int argc, char * argv[] )
         return true;
     }
 
+    if ( argc == 2 && argv[1] != NULL &&
+         size( &g_ctx.target ) == 0 && size( &g_ctx.mode ) == 0 )
+    {
+        if ( strcmp( argv[1], "-h" ) == 0 || strcmp( argv[1], "--help" ) == 0 )
+        {
+            g_ctx.help = true;
+            return true;
+        }
+
+        if ( strcmp( argv[1], "-v" ) == 0 || strcmp( argv[1], "--version" ) == 0 )
+        {
+            g_ctx.version = true;
+            return true;
+        }
+    }
+
     SOLOG( TRACE, "Parsing %d command line options", argc - 1 );
 
     for ( i = 1; i < argc; ++i )

@@ -74,6 +74,10 @@ int main( int argc, char * argv[] )
     {
         help();
     }
+    else if ( g_ctx.version )
+    {
+        version();
+    }
     else if ( g_ctx.info )
     {
         if ( ! load_ini() )

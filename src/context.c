@@ -4,6 +4,11 @@
 #include "support/solog.h"
 
 #include <stdarg.h>
+#include <stdio.h>
+
+#ifndef CROSSCC_VERSION
+#define CROSSCC_VERSION "unknown"
+#endif
 
 context_t g_ctx = { 0 };
 static bool g_ctx_initialized = false;
@@ -28,6 +33,7 @@ void ctx_init( void )
 #undef INIT_string
 
     g_ctx.verbose = 1;
+    g_ctx.version = false;
 
     init( &g_ctx.command );
     init( &g_ctx.passthrough );
@@ -81,12 +87,18 @@ void dump( void )
 
 void help( void )
 {
+    printf( "crosscc %s\n", CROSSCC_VERSION );
     puts( "Usage: crosscc [crosscc options] [passthrough arguments...]" );
     puts( "Options (passed via -Wx,<opt>[=<val>]):" );
 #define X( name, initial, type, desc ) \
     printf( "  %c[%s]%*s%s\n", initial, &(#name[1]), (int)( 11 - sizeof( #name ) ), "", desc );
     OPTIONS( X )
 #undef X
+}
+
+void version( void )
+{
+    printf( "crosscc %s\n", CROSSCC_VERSION );
 }
 
 string * get_setting( char const * section, char const * key )

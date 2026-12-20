@@ -246,6 +246,77 @@ TEST test_xtract_option( void )
     PASS();
 }
 
+TEST test_single_help_version( void )
+{
+    char * argv_h[] = { "crosscc", "-h" };
+    char * argv_help[] = { "crosscc", "--help" };
+    char * argv_v[] = { "crosscc", "-v" };
+    char * argv_version[] = { "crosscc", "--version" };
+    char * argv_symlink_v[] = { "aarch64-crcc", "-v" };
+    char * argv_symlink_h[] = { "crcc", "--help" };
+    char * argv_multi[] = { "crosscc", "-v", "main.c" };
+
+    ctx_init();
+    ASSERT( parse_options( 2, argv_h ) );
+    ASSERT_EQ( true, g_ctx.help );
+    ASSERT_EQ( false, g_ctx.version );
+    ASSERT_EQ( (size_t)0, size( &g_ctx.passthrough ) );
+    ctx_cleanup();
+
+    ctx_init();
+    ASSERT( parse_options( 2, argv_help ) );
+    ASSERT_EQ( true, g_ctx.help );
+    ASSERT_EQ( false, g_ctx.version );
+    ASSERT_EQ( (size_t)0, size( &g_ctx.passthrough ) );
+    ctx_cleanup();
+
+    ctx_init();
+    ASSERT( parse_options( 2, argv_v ) );
+    ASSERT_EQ( false, g_ctx.help );
+    ASSERT_EQ( true, g_ctx.version );
+    ASSERT_EQ( (size_t)0, size( &g_ctx.passthrough ) );
+    ctx_cleanup();
+
+    ctx_init();
+    ASSERT( parse_options( 2, argv_version ) );
+    ASSERT_EQ( false, g_ctx.help );
+    ASSERT_EQ( true, g_ctx.version );
+    ASSERT_EQ( (size_t)0, size( &g_ctx.passthrough ) );
+    ctx_cleanup();
+
+    /* Symlink invocations pass -v / --help through to backend tool */
+    ctx_init();
+    ASSERT( parse_options( 2, argv_symlink_v ) );
+    ASSERT_EQ( false, g_ctx.help );
+    ASSERT_EQ( false, g_ctx.version );
+    ASSERT_EQ( (size_t)1, size( &g_ctx.passthrough ) );
+    {
+        string * arg = get( &g_ctx.passthrough, 0 );
+        ASSERT_STR_EQ( "-v", first( arg ) );
+    }
+    ctx_cleanup();
+
+    ctx_init();
+    ASSERT( parse_options( 2, argv_symlink_h ) );
+    ASSERT_EQ( false, g_ctx.help );
+    ASSERT_EQ( false, g_ctx.version );
+    ASSERT_EQ( (size_t)1, size( &g_ctx.passthrough ) );
+    {
+        string * arg = get( &g_ctx.passthrough, 0 );
+        ASSERT_STR_EQ( "--help", first( arg ) );
+    }
+    ctx_cleanup();
+
+    /* Multi-argument direct invocations pass -v through */
+    ctx_init();
+    ASSERT( parse_options( 3, argv_multi ) );
+    ASSERT_EQ( false, g_ctx.version );
+    ASSERT_EQ( (size_t)2, size( &g_ctx.passthrough ) );
+    ctx_cleanup();
+
+    PASS();
+}
+
 SUITE( options_suite )
 {
     RUN_TEST( test_parse_options );
@@ -255,4 +326,5 @@ SUITE( options_suite )
     RUN_TEST( test_command_prefix );
     RUN_TEST( test_verbose_option );
     RUN_TEST( test_xtract_option );
+    RUN_TEST( test_single_help_version );
 }

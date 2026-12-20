@@ -14,6 +14,8 @@ TARGETS = $(EXECUTABLES) check-win-api compile_commands.json
 
 CC = clang
 
+VERSION = 0.9.0
+
 PREFIX  = /usr/local
 BINDIR  = $(PREFIX)/bin
 DATADIR = $(PREFIX)/share/crosscc
@@ -22,6 +24,7 @@ INSTALL = install
 
 CFLAGS = -std=c11 -Weverything -g -I ./src \
          -DCROSSCC_DATADIR=\"$(DATADIR)\" \
+         -DCROSSCC_VERSION=\"$(VERSION)\" \
          -Wno-c++-keyword \
          -Wno-cast-align \
          -Wno-cast-qual \

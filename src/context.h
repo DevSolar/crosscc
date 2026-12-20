@@ -31,6 +31,7 @@ typedef struct
     OPTIONS( X )
 #undef X
     string command;
+    bool version;
     vec( string ) passthrough;
     map( string, string ) settings;
 } context_t;
@@ -45,6 +46,7 @@ void ctx_init( void );
 void ctx_cleanup( void );
 void dump( void );
 void help( void );
+void version( void );
 
 /* get a setting from context; returns NULL if setting is not found. */
 string * get_setting( char const * section, char const * key );
